@@ -1,0 +1,17 @@
+## .gitignore for FleetVision .NET Project
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/
+.idea/
+*.swp
+*~
+Thumbs.db
+.DS_Store
+*.db
+*.db-shm
+*.db-wal
+appsettings.Development.local.json

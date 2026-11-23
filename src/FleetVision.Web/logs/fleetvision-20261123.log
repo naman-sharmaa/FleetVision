@@ -1,0 +1,167 @@
+2026-11-23 20:50:23.493 +05:30 [INF] Now listening on: http://127.0.0.1:5199
+2026-11-23 20:50:23.518 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-11-23 20:50:23.519 +05:30 [INF] Hosting environment: Development
+2026-11-23 20:50:23.519 +05:30 [INF] Content root path: /Users/namansharma/Desktop/402CA3/src/FleetVision.Web
+2026-11-23 20:50:28.268 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-11-23 20:50:28.300 +05:30 [ERR] An unhandled exception has occurred while executing the request.
+System.InvalidOperationException: IsSectionDefined invocation in '/Views/Shared/_Breadcrumbs.cshtml' is invalid. IsSectionDefined can only be called from a layout page.
+   at Microsoft.AspNetCore.Mvc.Razor.RazorPage.EnsureMethodCanBeInvoked(String methodName)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorPage.IsSectionDefined(String name)
+   at AspNetCoreGeneratedDocument.Views_Shared__Breadcrumbs.ExecuteAsync() in /Users/namansharma/Desktop/402CA3/src/FleetVision.Web/Views/Shared/_Breadcrumbs.cshtml:line 25
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderPageCoreAsync(IRazorPage page, ViewContext context)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderPageAsync(IRazorPage page, ViewContext context, Boolean invokeViewStarts)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderAsync(ViewContext context)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.HtmlHelper.RenderPartialCoreAsync(String partialViewName, Object model, ViewDataDictionary viewData, TextWriter writer)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.HtmlHelper.PartialAsync(String partialViewName, Object model, ViewDataDictionary viewData)
+   at AspNetCoreGeneratedDocument.Views_Dashboard_Index.ExecuteAsync() in /Users/namansharma/Desktop/402CA3/src/FleetVision.Web/Views/Dashboard/Index.cshtml:line 6
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderPageCoreAsync(IRazorPage page, ViewContext context)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderPageAsync(IRazorPage page, ViewContext context, Boolean invokeViewStarts)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderAsync(ViewContext context)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.ViewExecutor.ExecuteAsync(ViewContext viewContext, String contentType, Nullable`1 statusCode)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.ViewExecutor.ExecuteAsync(ViewContext viewContext, String contentType, Nullable`1 statusCode)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.ViewExecutor.ExecuteAsync(ActionContext actionContext, IView view, ViewDataDictionary viewData, ITempDataDictionary tempData, String contentType, Nullable`1 statusCode)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.ViewResultExecutor.ExecuteAsync(ActionContext context, ViewResult result)
+   at Microsoft.AspNetCore.Mvc.ViewResult.ExecuteResultAsync(ActionContext context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeNextResultFilterAsync>g__Awaited|30_0[TFilter,TFilterAsync](ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.Rethrow(ResultExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.ResultNext[TFilter,TFilterAsync](State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.InvokeResultFilters()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeNextResourceFilter>g__Awaited|25_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.Rethrow(ResourceExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.InvokeFilterPipelineAsync()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeAsync>g__Awaited|17_0(ResourceInvoker invoker, Task task, IDisposable scope)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeAsync>g__Awaited|17_0(ResourceInvoker invoker, Task task, IDisposable scope)
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddlewareImpl.Invoke(HttpContext context)
+2026-11-23 20:50:32.531 +05:30 [ERR] An unhandled exception has occurred while executing the request.
+System.InvalidOperationException: IsSectionDefined invocation in '/Views/Shared/_Breadcrumbs.cshtml' is invalid. IsSectionDefined can only be called from a layout page.
+   at Microsoft.AspNetCore.Mvc.Razor.RazorPage.EnsureMethodCanBeInvoked(String methodName)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorPage.IsSectionDefined(String name)
+   at AspNetCoreGeneratedDocument.Views_Shared__Breadcrumbs.ExecuteAsync() in /Users/namansharma/Desktop/402CA3/src/FleetVision.Web/Views/Shared/_Breadcrumbs.cshtml:line 25
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderPageCoreAsync(IRazorPage page, ViewContext context)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderPageAsync(IRazorPage page, ViewContext context, Boolean invokeViewStarts)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderAsync(ViewContext context)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.HtmlHelper.RenderPartialCoreAsync(String partialViewName, Object model, ViewDataDictionary viewData, TextWriter writer)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.HtmlHelper.PartialAsync(String partialViewName, Object model, ViewDataDictionary viewData)
+   at AspNetCoreGeneratedDocument.Views_Dashboard_Index.ExecuteAsync() in /Users/namansharma/Desktop/402CA3/src/FleetVision.Web/Views/Dashboard/Index.cshtml:line 6
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderPageCoreAsync(IRazorPage page, ViewContext context)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderPageAsync(IRazorPage page, ViewContext context, Boolean invokeViewStarts)
+   at Microsoft.AspNetCore.Mvc.Razor.RazorView.RenderAsync(ViewContext context)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.ViewExecutor.ExecuteAsync(ViewContext viewContext, String contentType, Nullable`1 statusCode)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.ViewExecutor.ExecuteAsync(ViewContext viewContext, String contentType, Nullable`1 statusCode)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.ViewExecutor.ExecuteAsync(ActionContext actionContext, IView view, ViewDataDictionary viewData, ITempDataDictionary tempData, String contentType, Nullable`1 statusCode)
+   at Microsoft.AspNetCore.Mvc.ViewFeatures.ViewResultExecutor.ExecuteAsync(ActionContext context, ViewResult result)
+   at Microsoft.AspNetCore.Mvc.ViewResult.ExecuteResultAsync(ActionContext context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeNextResultFilterAsync>g__Awaited|30_0[TFilter,TFilterAsync](ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.Rethrow(ResultExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.ResultNext[TFilter,TFilterAsync](State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.InvokeResultFilters()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeNextResourceFilter>g__Awaited|25_0(ResourceInvoker invoker, Task lastTask, State next, Scope scope, Object state, Boolean isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.Rethrow(ResourceExecutedContextSealed context)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.Next(State& next, Scope& scope, Object& state, Boolean& isCompleted)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.InvokeFilterPipelineAsync()
+--- End of stack trace from previous location ---
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeAsync>g__Awaited|17_0(ResourceInvoker invoker, Task task, IDisposable scope)
+   at Microsoft.AspNetCore.Mvc.Infrastructure.ResourceInvoker.<InvokeAsync>g__Awaited|17_0(ResourceInvoker invoker, Task task, IDisposable scope)
+   at Microsoft.AspNetCore.Authorization.AuthorizationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)
+   at Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddlewareImpl.Invoke(HttpContext context)
+2026-11-23 20:50:53.285 +05:30 [INF] Now listening on: http://127.0.0.1:5199
+2026-11-23 20:50:53.311 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-11-23 20:50:53.311 +05:30 [INF] Hosting environment: Development
+2026-11-23 20:50:53.311 +05:30 [INF] Content root path: /Users/namansharma/Desktop/402CA3/src/FleetVision.Web
+2026-11-23 20:50:57.517 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-11-23 20:56:06.047 +05:30 [INF] Role created: Admin
+2026-11-23 20:56:06.062 +05:30 [INF] Role created: Driver
+2026-11-23 20:56:06.158 +05:30 [INF] Admin user created: admin@fleetvision.com
+2026-11-23 20:56:06.194 +05:30 [INF] Seeded 5 saved routes
+2026-11-23 20:56:06.242 +05:30 [INF] Seeded 10 vehicles
+2026-11-23 20:56:06.474 +05:30 [INF] Seeded 5 driver accounts and profiles
+2026-11-23 20:56:06.490 +05:30 [INF] Seeded 10 simulator configurations
+2026-11-23 20:56:06.506 +05:30 [INF] Seeded 4 geofences
+2026-11-23 20:56:06.544 +05:30 [INF] Seeded sample trip and 15 telemetry points
+2026-11-23 20:56:06.562 +05:30 [INF] Seeded 3 initial alerts
+2026-11-23 20:56:06.576 +05:30 [INF] Seeded 3 maintenance records
+2026-11-23 20:56:06.619 +05:30 [INF] Now listening on: http://127.0.0.1:5200
+2026-11-23 20:56:06.619 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-11-23 20:56:06.619 +05:30 [INF] Hosting environment: Development
+2026-11-23 20:56:06.619 +05:30 [INF] Content root path: /Users/namansharma/Desktop/402CA3/src/FleetVision.Web
+2026-11-23 20:56:15.188 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-11-23 20:56:28.881 +05:30 [INF] User admin@fleetvision.com logged in successfully.
+2026-11-23 21:04:08.592 +05:30 [INF] GpsSimulationBackgroundService started.
+2026-11-23 21:04:08.604 +05:30 [INF] Now listening on: http://127.0.0.1:5201
+2026-11-23 21:04:08.607 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-11-23 21:04:08.608 +05:30 [INF] Hosting environment: Development
+2026-11-23 21:04:08.608 +05:30 [INF] Content root path: /Users/namansharma/Desktop/402CA3/src/FleetVision.Web
+2026-11-23 21:04:11.695 +05:30 [INF] GpsSimulationManager initialized with 10 vehicles
+2026-11-23 21:04:11.770 +05:30 [INF] Vehicle PB10AB1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:04:11.876 +05:30 [INF] Vehicle DL01GH3456 entered geofence Delhi NCR Heavy Vehicle Restricted Zone
+2026-11-23 21:04:11.880 +05:30 [INF] Vehicle KA05KL1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:04:12.641 +05:30 [INF] Vehicle PB10AB1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:04:12.661 +05:30 [INF] Vehicle KA05KL1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:04:15.726 +05:30 [INF] Vehicle PB08CD5678 entered geofence Chandigarh IT Park Terminal
+2026-11-23 21:04:17.285 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-11-23 21:04:18.777 +05:30 [INF] Vehicle PB10AB1234 entered geofence Phagwara NH44 Transit Zone
+2026-11-23 21:04:18.788 +05:30 [INF] Vehicle KA05KL1234 entered geofence Phagwara NH44 Transit Zone
+2026-11-23 21:04:19.545 +05:30 [INF] Vehicle PB10AB1234 exited geofence Phagwara NH44 Transit Zone
+2026-11-23 21:04:19.551 +05:30 [INF] Vehicle PB08CD5678 exited geofence Chandigarh IT Park Terminal
+2026-11-23 21:04:19.559 +05:30 [INF] Vehicle KA05KL1234 exited geofence Phagwara NH44 Transit Zone
+2026-11-23 21:04:22.620 +05:30 [INF] Vehicle KA05KL1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:04:22.919 +05:30 [INF] Vehicle PB10AB1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:04:23.376 +05:30 [INF] Vehicle PB10AB1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:04:24.144 +05:30 [INF] Vehicle PB08CD5678 entered geofence Chandigarh IT Park Terminal
+2026-11-23 21:04:24.151 +05:30 [INF] Vehicle KA05KL1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:04:24.906 +05:30 [INF] Vehicle PB10AB1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:04:25.675 +05:30 [INF] Vehicle PB08CD5678 exited geofence Chandigarh IT Park Terminal
+2026-11-23 21:04:26.437 +05:30 [INF] Vehicle PB10AB1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:04:30.257 +05:30 [INF] Vehicle PB08CD5678 entered geofence Chandigarh IT Park Terminal
+2026-11-23 21:04:30.263 +05:30 [INF] Vehicle KA05KL1234 entered geofence Phagwara NH44 Transit Zone
+2026-11-23 21:04:31.035 +05:30 [INF] Vehicle KA05KL1234 exited geofence Phagwara NH44 Transit Zone
+2026-11-23 21:09:30.655 +05:30 [INF] GpsSimulationBackgroundService started.
+2026-11-23 21:09:30.666 +05:30 [INF] Now listening on: http://127.0.0.1:5202
+2026-11-23 21:09:30.670 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-11-23 21:09:30.670 +05:30 [INF] Hosting environment: Development
+2026-11-23 21:09:30.670 +05:30 [INF] Content root path: /Users/namansharma/Desktop/402CA3/src/FleetVision.Web
+2026-11-23 21:09:33.756 +05:30 [INF] GpsSimulationManager initialized with 10 vehicles
+2026-11-23 21:09:33.831 +05:30 [INF] Vehicle PB10AB1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:09:33.937 +05:30 [INF] Vehicle DL01GH3456 entered geofence Delhi NCR Heavy Vehicle Restricted Zone
+2026-11-23 21:09:33.941 +05:30 [INF] Vehicle KA05KL1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:09:34.703 +05:30 [INF] Vehicle PB10AB1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:09:34.723 +05:30 [INF] Vehicle KA05KL1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:09:39.814 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-11-23 21:09:40.045 +05:30 [WRN] Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w => w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.
+2026-11-23 21:09:40.090 +05:30 [INF] Vehicle PB08CD5678 entered geofence Chandigarh IT Park Terminal
+2026-11-23 21:09:40.848 +05:30 [INF] Vehicle PB10AB1234 entered geofence Phagwara NH44 Transit Zone
+2026-11-23 21:09:40.859 +05:30 [INF] Vehicle KA05KL1234 entered geofence Phagwara NH44 Transit Zone
+2026-11-23 21:09:41.614 +05:30 [INF] Vehicle PB10AB1234 exited geofence Phagwara NH44 Transit Zone
+2026-11-23 21:09:41.619 +05:30 [INF] Vehicle PB08CD5678 exited geofence Chandigarh IT Park Terminal
+2026-11-23 21:09:41.626 +05:30 [INF] Vehicle KA05KL1234 exited geofence Phagwara NH44 Transit Zone
+2026-11-23 21:12:45.611 +05:30 [INF] GpsSimulationBackgroundService started.
+2026-11-23 21:12:45.622 +05:30 [INF] Now listening on: http://127.0.0.1:5203
+2026-11-23 21:12:45.626 +05:30 [INF] Application started. Press Ctrl+C to shut down.
+2026-11-23 21:12:45.626 +05:30 [INF] Hosting environment: Development
+2026-11-23 21:12:45.626 +05:30 [INF] Content root path: /Users/namansharma/Desktop/402CA3/src/FleetVision.Web
+2026-11-23 21:12:48.712 +05:30 [INF] GpsSimulationManager initialized with 10 vehicles
+2026-11-23 21:12:48.787 +05:30 [INF] Vehicle PB10AB1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:12:48.891 +05:30 [INF] Vehicle DL01GH3456 entered geofence Delhi NCR Heavy Vehicle Restricted Zone
+2026-11-23 21:12:48.894 +05:30 [INF] Vehicle KA05KL1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:12:49.655 +05:30 [INF] Vehicle PB10AB1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:12:49.673 +05:30 [INF] Vehicle KA05KL1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:12:52.731 +05:30 [INF] Vehicle PB08CD5678 entered geofence Chandigarh IT Park Terminal
+2026-11-23 21:12:54.264 +05:30 [INF] Vehicle PB08CD5678 exited geofence Chandigarh IT Park Terminal
+2026-11-23 21:12:55.792 +05:30 [INF] Vehicle PB10AB1234 entered geofence Phagwara NH44 Transit Zone
+2026-11-23 21:12:55.801 +05:30 [INF] Vehicle KA05KL1234 entered geofence Phagwara NH44 Transit Zone
+2026-11-23 21:12:56.556 +05:30 [INF] Vehicle PB10AB1234 exited geofence Phagwara NH44 Transit Zone
+2026-11-23 21:12:56.566 +05:30 [INF] Vehicle KA05KL1234 exited geofence Phagwara NH44 Transit Zone
+2026-11-23 21:12:58.854 +05:30 [INF] Vehicle PB08CD5678 entered geofence Chandigarh IT Park Terminal
+2026-11-23 21:12:59.270 +05:30 [WRN] Failed to determine the https port for redirect.
+2026-11-23 21:12:59.615 +05:30 [INF] Vehicle PB10AB1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:12:59.620 +05:30 [INF] Vehicle KA05KL1234 entered geofence Ludhiana Logistics Hub
+2026-11-23 21:13:00.379 +05:30 [INF] Vehicle PB08CD5678 exited geofence Chandigarh IT Park Terminal
+2026-11-23 21:13:01.142 +05:30 [INF] Vehicle PB10AB1234 exited geofence Ludhiana Logistics Hub
+2026-11-23 21:13:01.151 +05:30 [INF] Vehicle KA05KL1234 exited geofence Ludhiana Logistics Hub

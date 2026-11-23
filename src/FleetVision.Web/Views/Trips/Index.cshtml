@@ -1,0 +1,126 @@
+@model IEnumerable<Trip>
+@{
+    ViewData["Title"] = "Trip History & Diagnostics";
+    ViewData["Subtitle"] = "Review completed journeys, mileage, speed, and fuel consumption";
+    var vehicles = ViewBag.Vehicles as List<Vehicle> ?? new List<Vehicle>();
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<!-- Filter Bar -->
+<div class="fv-card mb-4">
+    <div class="d-flex justify-content-between align-items-center">
+        <form method="get" class="d-flex gap-2">
+            <select name="vehicleId" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 220px;">
+                <option value="">All Vehicles</option>
+                @foreach (var v in vehicles)
+                {
+                    <option value="@v.Id" selected="@(ViewBag.CurrentVehicleId == v.Id)">@v.VehicleNumber – @v.VehicleName</option>
+                }
+            </select>
+            @if (ViewBag.CurrentVehicleId != null)
+            {
+                <a href="/Trips" class="btn btn-sm btn-outline-secondary">Reset</a>
+            }
+        </form>
+
+        <a href="/Tracking" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-pin-map me-1"></i>Live Fleet Radar
+        </a>
+    </div>
+</div>
+
+<!-- Trips Table -->
+<div class="fv-card p-0 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th class="ps-3">Trip ID</th>
+                    <th>Vehicle</th>
+                    <th>Driver</th>
+                    <th>Started</th>
+                    <th>Ended</th>
+                    <th>Distance</th>
+                    <th>Avg / Max Speed</th>
+                    <th>Fuel Used</th>
+                    <th>Status</th>
+                    <th class="text-end pe-3">Playback</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="10" class="text-center py-5 text-muted">
+                            <i class="bi bi-signpost-2 fs-1 d-block mb-2"></i>
+                            No trip records found.
+                        </td>
+                    </tr>
+                }
+                @foreach (var t in Model)
+                {
+                    <tr>
+                        <td class="ps-3 fw-bold text-muted">#@t.Id</td>
+                        <td>
+                            <a href="/Vehicles/Details/@t.VehicleId" class="fw-bold text-decoration-none text-body">
+                                @(t.Vehicle?.VehicleNumber ?? "")
+                            </a>
+                        </td>
+                        <td>
+                            <span class="small fw-semibold">@(t.Driver?.User?.FullName ?? "Unassigned")</span>
+                        </td>
+                        <td class="small">
+                            <div>@t.StartedAt.ToLocalTime().ToString("HH:mm")</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">@t.StartedAt.ToLocalTime().ToString("dd MMM yyyy")</div>
+                        </td>
+                        <td class="small">
+                            @if (t.EndedAt.HasValue)
+                            {
+                                <div>@t.EndedAt.Value.ToLocalTime().ToString("HH:mm")</div>
+                                <div class="text-muted" style="font-size: 0.75rem;">@t.EndedAt.Value.ToLocalTime().ToString("dd MMM yyyy")</div>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success bg-opacity-10 text-success">Active Journey</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="fw-bold text-primary">@t.TotalDistance km</span>
+                        </td>
+                        <td class="small">
+                            <span class="fw-semibold">@t.AverageSpeed</span> / <span class="text-danger fw-semibold">@t.MaximumSpeed</span> km/h
+                        </td>
+                        <td>
+                            <span class="text-warning fw-semibold">@t.FuelConsumed L</span>
+                        </td>
+                        <td>
+                            <span class="badge @(t.TripStatus == TripStatus.InProgress ? "bg-success" : "bg-secondary")">
+                                @t.TripStatus
+                            </span>
+                        </td>
+                        <td class="text-end pe-3">
+                            <a href="/Trips/Playback/@t.Id" class="btn btn-sm btn-outline-info">
+                                <i class="bi bi-play-circle-fill me-1"></i>Replay
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (ViewBag.TotalPages > 1)
+    {
+        <div class="p-3 border-top border-secondary border-opacity-10 d-flex justify-content-end">
+            <ul class="pagination pagination-sm mb-0">
+                @for (int p = 1; p <= ViewBag.TotalPages; p++)
+                {
+                    <li class="page-item @(p == ViewBag.CurrentPage ? "active" : "")">
+                        <a class="page-link" href="/Trips?page=@p&vehicleId=@ViewBag.CurrentVehicleId">@p</a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>

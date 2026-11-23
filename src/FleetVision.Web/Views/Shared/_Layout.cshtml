@@ -1,0 +1,61 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - FleetVision Live Vehicle Tracking</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <!-- Custom Application CSS -->
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        @await Html.PartialAsync("_Sidebar")
+
+        <!-- Main Workspace -->
+        <div class="app-main">
+            <!-- Top Navigation Bar -->
+            @await Html.PartialAsync("_Navbar")
+
+            <!-- Content Body -->
+            <main class="content-body" role="main">
+                @await Html.PartialAsync("_ToastNotifications")
+                @RenderBody()
+            </main>
+
+            <!-- Footer -->
+            <footer class="py-3 px-4 text-center text-muted small border-top border-secondary border-opacity-10 mt-auto">
+                <div class="d-flex flex-wrap justify-content-between align-items-center">
+                    <span>&copy; @DateTime.UtcNow.Year FleetVision – Real-Time Vehicle Tracking & Telemetry System</span>
+                    <div class="d-flex gap-3">
+                        <span class="text-secondary"><i class="bi bi-geo-alt-fill text-primary"></i> OpenStreetMap / OSRM</span>
+                        <span class="text-secondary"><i class="bi bi-broadcast text-success"></i> SignalR Live Hub</span>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Core Vendor Scripts -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/lib/chartjs/chart.min.js"></script>
+    <script src="~/lib/sweetalert2/sweetalert2.min.js"></script>
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    
+    <!-- Application Scripts -->
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/car3d-player.js" asp-append-version="true"></script>
+    
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

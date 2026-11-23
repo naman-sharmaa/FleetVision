@@ -1,0 +1,231 @@
+@model SimulatorStatusDto
+@{
+    ViewData["Title"] = "GPS Telemetry Simulation Console";
+    ViewData["Subtitle"] = "Backend-driven road route simulation along OpenStreetMap corridors";
+    var routes = ViewBag.SavedRoutes as List<SavedRoute> ?? new List<SavedRoute>();
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<!-- Master Control Bar -->
+<div class="fv-card mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="rounded-circle p-3 bg-info bg-opacity-10 text-info fs-3">
+                <i class="bi bi-cpu"></i>
+            </div>
+            <div>
+                <h5 class="fw-bold mb-1">Global Simulation Engine</h5>
+                <div class="text-muted small">
+                    <span class="live-pulse me-1"></span>
+                    <span id="simActiveCountText">@Model.ActiveCount</span> of @Model.TotalSimulatedVehicles vehicles currently moving along road coordinates
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <!-- Speed Multiplier -->
+            <div class="d-flex align-items-center bg-dark p-1 rounded-3 border border-secondary border-opacity-25">
+                <span class="small text-muted px-2 fw-semibold">Speed:</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary speed-btn active" onclick="setSpeedMultiplier(1)">1x</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary speed-btn" onclick="setSpeedMultiplier(2)">2x</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary speed-btn" onclick="setSpeedMultiplier(5)">5x</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary speed-btn" onclick="setSpeedMultiplier(10)">10x</button>
+            </div>
+
+            <button type="button" class="btn btn-success" onclick="startAllSimulations()">
+                <i class="bi bi-play-fill me-1"></i>Start All Vehicles
+            </button>
+            <button type="button" class="btn btn-danger" onclick="stopAllSimulations()">
+                <i class="bi bi-stop-fill me-1"></i>Stop All Vehicles
+            </button>
+            <a href="/Tracking" class="btn btn-outline-primary">
+                <i class="bi bi-pin-map-fill me-1"></i>View on Live Map
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Simulated Vehicles Grid -->
+<div class="row g-3 mb-4">
+    @foreach (var v in Model.Vehicles)
+    {
+        <div class="col-md-6 col-xl-4">
+            <div class="fv-card h-100 position-relative" id="simCard-@v.VehicleId">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge @(v.IsRunning ? "bg-success" : "bg-secondary") rounded-circle p-1" id="statusDot-@v.VehicleId"></span>
+                            <span class="fw-bold fs-6">@v.VehicleNumber</span>
+                        </div>
+                        <div class="text-muted small text-truncate" style="max-width: 200px;">@v.VehicleName</div>
+                    </div>
+                    <span class="badge @(v.IsRunning ? "bg-success bg-opacity-10 text-success border border-success border-opacity-25" : "bg-secondary bg-opacity-10 text-muted") px-2 py-1" id="statusBadge-@v.VehicleId">
+                        @(v.IsRunning ? "Simulating" : "Stationary")
+                    </span>
+                </div>
+
+                <div class="small text-muted mb-2">
+                    <i class="bi bi-signpost-2 me-1 text-primary"></i>@v.RouteName
+                </div>
+
+                <!-- Progress Bar along route -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small text-muted mb-1" style="font-size: 0.75rem;">
+                        <span>Route Progress</span>
+                        <span id="progressText-@v.VehicleId">@v.RouteProgressPercent%</span>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar progress-bar-striped @(v.IsRunning ? "progress-bar-animated bg-primary" : "bg-secondary")" id="progressBar-@v.VehicleId" style="width: @v.RouteProgressPercent%"></div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center border-top border-secondary border-opacity-10 pt-2 mb-3">
+                    <div>
+                        <span class="text-muted small d-block" style="font-size: 0.7rem;">SPEED</span>
+                        <span class="fw-bold text-info" id="speedText-@v.VehicleId">@Math.Round(v.CurrentSpeed, 1) km/h</span>
+                    </div>
+                    <div>
+                        <span class="text-muted small d-block" style="font-size: 0.7rem;">COORDINATES</span>
+                        <span class="font-monospace small text-body" id="coordsText-@v.VehicleId">@v.Latitude.ToString("F4"), @v.Longitude.ToString("F4")</span>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="btn-group w-100 btn-group-sm">
+                    <button type="button" class="btn btn-outline-success" onclick="toggleVehicleSimulation(@v.VehicleId, 'start')" id="startBtn-@v.VehicleId">
+                        <i class="bi bi-play-fill"></i> Start
+                    </button>
+                    <button type="button" class="btn btn-outline-warning" onclick="toggleVehicleSimulation(@v.VehicleId, 'pause')" id="pauseBtn-@v.VehicleId">
+                        <i class="bi bi-pause-fill"></i> Pause
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" onclick="toggleVehicleSimulation(@v.VehicleId, 'stop')" id="stopBtn-@v.VehicleId">
+                        <i class="bi bi-stop-fill"></i> Reset
+                    </button>
+                    <a href="/Tracking?vehicleId=@v.VehicleId" class="btn btn-outline-info" title="Track Live">
+                        <i class="bi bi-pin-map"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Bundled OSRM Routes Info -->
+<div class="fv-card">
+    <div class="fv-card-header">
+        <h6 class="fv-card-title"><i class="bi bi-map text-primary me-2"></i>Bundled OpenStreetMap Road Corridors</h6>
+        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">OSRM GeoJSON</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr class="table-dark">
+                    <th>Route Name</th>
+                    <th>Corridor Description</th>
+                    <th>Distance</th>
+                    <th>Est. Duration</th>
+                    <th>Engine</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in routes)
+                {
+                    <tr>
+                        <td class="fw-bold">@r.Name</td>
+                        <td class="text-muted small">@r.Description</td>
+                        <td><span class="badge bg-secondary bg-opacity-25 text-body">@r.TotalDistance km</span></td>
+                        <td><span class="badge bg-secondary bg-opacity-25 text-body">@r.EstimatedDuration mins</span></td>
+                        <td><span class="badge bg-success bg-opacity-10 text-success">Real Highway Coordinates</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    async function startAllSimulations() {
+        try {
+            const res = await fetch('/api/simulator/start-all', { method: 'POST' });
+            if (res.ok) {
+                showToast('Simulator', 'All vehicles started moving along actual road routes.', 'success');
+                setTimeout(() => location.reload(), 1200);
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function stopAllSimulations() {
+        try {
+            const res = await fetch('/api/simulator/stop-all', { method: 'POST' });
+            if (res.ok) {
+                showToast('Simulator', 'All vehicle simulations stopped.', 'info');
+                setTimeout(() => location.reload(), 1200);
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function toggleVehicleSimulation(vehicleId, action) {
+        try {
+            const res = await fetch(`/api/simulator/${action}/${vehicleId}`, { method: 'POST' });
+            if (res.ok) {
+                const isStart = action === 'start' || action === 'resume';
+                showToast('Simulator', `Vehicle ${vehicleId} ${action} command sent.`, isStart ? 'success' : 'info');
+                
+                // Update badge and dot
+                const dot = document.getElementById(`statusDot-${vehicleId}`);
+                const badge = document.getElementById(`statusBadge-${vehicleId}`);
+                if (dot) dot.className = `badge ${isStart ? 'bg-success' : 'bg-secondary'} rounded-circle p-1`;
+                if (badge) {
+                    badge.className = `badge ${isStart ? 'bg-success bg-opacity-10 text-success border border-success border-opacity-25' : 'bg-secondary bg-opacity-10 text-muted'} px-2 py-1`;
+                    badge.innerText = isStart ? 'Simulating' : 'Stationary';
+                }
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function setSpeedMultiplier(multiplier) {
+        try {
+            const res = await fetch('/api/simulator/configure', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ speedMultiplier: multiplier })
+            });
+            if (res.ok) {
+                document.querySelectorAll('.speed-btn').forEach(btn => btn.classList.remove('active', 'btn-primary'));
+                event.target.classList.add('active', 'btn-primary');
+                showToast('Simulation Speed', `Speed multiplier updated to ${multiplier}x`, 'info');
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    // Connect to SignalR for real-time telemetry card updates
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof signalR !== 'undefined') {
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/vehicleTracking')
+                .withAutomaticReconnect()
+                .build();
+
+            connection.on('VehicleLocationUpdated', (telemetry) => {
+                const vid = telemetry.vehicleId;
+                const speedEl = document.getElementById(`speedText-${vid}`);
+                const coordsEl = document.getElementById(`coordsText-${vid}`);
+                if (speedEl) speedEl.innerText = `${Math.round(telemetry.speed || 0)} km/h`;
+                if (coordsEl) coordsEl.innerText = `${Number(telemetry.latitude).toFixed(4)}, ${Number(telemetry.longitude).toFixed(4)}`;
+            });
+
+            connection.start().catch(err => console.error(err));
+        }
+    });
+</script>
+}

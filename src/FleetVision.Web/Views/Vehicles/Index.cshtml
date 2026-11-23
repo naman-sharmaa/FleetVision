@@ -1,0 +1,149 @@
+@model IEnumerable<Vehicle>
+@{
+    ViewData["Title"] = "Vehicle Management";
+    ViewData["Subtitle"] = "Register, monitor, and manage the fleet vehicles";
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<!-- Actions and Filter Bar -->
+<div class="fv-card mb-4">
+    <div class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <form method="get" class="d-flex gap-2">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="search" class="form-control border-start-0" placeholder="Search number, model, reg..." value="@ViewBag.CurrentSearch" />
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">Search</button>
+                @if (!string.IsNullOrEmpty(ViewBag.CurrentSearch))
+                {
+                    <a href="/Vehicles" class="btn btn-sm btn-outline-secondary">Reset</a>
+                }
+            </form>
+        </div>
+        <div class="col-md-7 d-flex justify-content-md-end gap-2">
+            <a href="/Tracking" class="btn btn-sm btn-outline-info">
+                <i class="bi bi-pin-map me-1"></i>Live Map
+            </a>
+            <a href="/Simulator" class="btn btn-sm btn-outline-warning">
+                <i class="bi bi-cpu me-1"></i>Simulator
+            </a>
+            <a href="/Vehicles/Create" class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-circle me-1"></i>Add Vehicle
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Vehicles Table -->
+<div class="fv-card p-0 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th class="ps-3">Vehicle</th>
+                    <th>Type</th>
+                    <th>Driver</th>
+                    <th>Speed</th>
+                    <th>Fuel</th>
+                    <th>Status</th>
+                    <th>Health</th>
+                    <th class="text-end pe-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="bi bi-truck fs-1 d-block mb-2"></i>
+                            No vehicles found matching criteria.
+                        </td>
+                    </tr>
+                }
+                @foreach (var v in Model)
+                {
+                    var isMoving = v.Status == VehicleStatus.Moving;
+                    var isIdle = v.Status == VehicleStatus.Idle;
+                    var badgeClass = isMoving ? "badge-moving" : isIdle ? "badge-idle" : "badge-offline";
+                    var statusText = isMoving ? "Moving" : isIdle ? "Idle" : "Offline";
+                    var driver = v.AssignedDrivers.FirstOrDefault()?.User?.FullName ?? "Unassigned";
+
+                    <tr>
+                        <td class="ps-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="rounded-circle bg-primary bg-opacity-10 p-2 text-primary">
+                                    <i class="bi bi-truck"></i>
+                                </div>
+                                <div>
+                                    <a href="/Vehicles/Details/@v.Id" class="fw-bold text-decoration-none text-body">@v.VehicleNumber</a>
+                                    <div class="text-muted small">@v.Manufacturer @v.Model (@v.RegistrationNumber)</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary bg-opacity-25 text-body small">@v.VehicleType</span>
+                        </td>
+                        <td>
+                            <span class="small fw-semibold">@driver</span>
+                        </td>
+                        <td>
+                            <span class="fw-bold @(isMoving ? "text-success" : "text-muted")">
+                                @(v.LastKnownSpeed.HasValue ? Math.Round(v.LastKnownSpeed.Value, 0) : 0) km/h
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2" style="width: 120px;">
+                                <div class="progress flex-grow-1" style="height: 6px;">
+                                    <div class="progress-bar @(v.CurrentFuelLevel < 20 ? "bg-danger" : "bg-warning")" style="width: @(Math.Min(100, (v.CurrentFuelLevel / Math.Max(1, v.FuelCapacity)) * 100))%"></div>
+                                </div>
+                                <span class="small text-muted" style="font-size: 0.75rem;">@Math.Round(v.CurrentFuelLevel, 0)L</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge @badgeClass px-2 py-1">
+                                @if (isMoving) { <span class="live-pulse me-1"></span> }
+                                @statusText
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge @(v.HealthStatus == "Good" ? "bg-success bg-opacity-10 text-success" : "bg-warning bg-opacity-10 text-warning")">
+                                @v.HealthStatus
+                            </span>
+                        </td>
+                        <td class="text-end pe-3">
+                            <div class="btn-group btn-group-sm">
+                                <a href="/Tracking?vehicleId=@v.Id" class="btn btn-outline-info" title="Track on Map">
+                                    <i class="bi bi-geo-alt"></i>
+                                </a>
+                                <a href="/Vehicles/Details/@v.Id" class="btn btn-outline-secondary" title="Details">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="/Vehicles/Edit/@v.Id" class="btn btn-outline-primary" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    @if (ViewBag.TotalPages > 1)
+    {
+        <div class="p-3 border-top border-secondary border-opacity-10 d-flex justify-content-between align-items-center">
+            <span class="text-muted small">Showing @Model.Count() of @ViewBag.TotalItems vehicles</span>
+            <ul class="pagination pagination-sm mb-0">
+                @for (int p = 1; p <= ViewBag.TotalPages; p++)
+                {
+                    <li class="page-item @(p == ViewBag.CurrentPage ? "active" : "")">
+                        <a class="page-link" href="/Vehicles?page=@p&search=@ViewBag.CurrentSearch">@p</a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>

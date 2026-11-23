@@ -1,0 +1,242 @@
+@model List<VehicleLocation>
+@{
+    var trip = ViewBag.Trip as Trip ?? new Trip();
+    ViewData["Title"] = $"Historical Route Playback #{trip.Id}";
+    ViewData["Subtitle"] = $"Vehicle {trip.Vehicle?.VehicleNumber} on {trip.StartedAt.ToLocalTime():dd MMM yyyy}";
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<!-- Playback Header & Stats Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="fv-card stat-card">
+            <span class="stat-label">Total Distance</span>
+            <div class="stat-value text-primary">@trip.TotalDistance <span class="fs-6 fw-normal text-muted">km</span></div>
+            <div class="small text-muted mt-1">Vehicle: @(trip.Vehicle?.VehicleNumber ?? "")</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fv-card stat-card">
+            <span class="stat-label">Average Speed</span>
+            <div class="stat-value text-info">@trip.AverageSpeed <span class="fs-6 fw-normal text-muted">km/h</span></div>
+            <div class="small text-muted mt-1">Max: @trip.MaximumSpeed km/h</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fv-card stat-card">
+            <span class="stat-label">Fuel Consumed</span>
+            <div class="stat-value text-warning">@trip.FuelConsumed <span class="fs-6 fw-normal text-muted">L</span></div>
+            <div class="small text-muted mt-1">Est. Diesel Burn</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fv-card stat-card">
+            <span class="stat-label">Driver</span>
+            <div class="stat-value fs-5">@(trip.Driver?.User?.FullName ?? "Unassigned")</div>
+            <div class="small text-muted mt-1">Status: @trip.TripStatus</div>
+        </div>
+    </div>
+</div>
+
+<!-- Map and Playback Controls -->
+<div class="fv-card mb-4">
+    <div class="fv-card-header">
+        <h5 class="fv-card-title"><i class="bi bi-play-circle-fill text-info me-2"></i>Trip Route Playback Animation</h5>
+        <span class="badge bg-primary bg-opacity-10 text-primary">@Model.Count Historical Waypoints</span>
+    </div>
+
+    <!-- Leaflet Map Container -->
+    <div style="height: 480px; border-radius: 8px; overflow: hidden; position: relative;" class="mb-3">
+        <div id="playbackMap" style="width: 100%; height: 100%;"></div>
+
+        <!-- Telemetry HUD Overlay (Top Right) -->
+        <div class="position-absolute top-0 end-0 m-3 z-3 bg-dark bg-opacity-85 backdrop-blur p-3 rounded-3 border border-secondary border-opacity-25 shadow text-white" style="width: 240px;">
+            <div class="small fw-semibold text-muted text-uppercase mb-2">Waypoint Telemetry</div>
+            <div class="d-flex justify-content-between mb-1">
+                <span class="text-muted small">Recorded Time:</span>
+                <span class="small fw-bold" id="hudTime">--:--:--</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+                <span class="text-muted small">Instant Speed:</span>
+                <span class="small fw-bold text-success" id="hudSpeed">0 km/h</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+                <span class="text-muted small">Heading:</span>
+                <span class="small text-info fw-bold" id="hudHeading">0°</span>
+            </div>
+            <div class="d-flex justify-content-between">
+                <span class="text-muted small">Point:</span>
+                <span class="small text-body" id="hudPointIndex">0 / @Model.Count</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Playback Control Bar -->
+    <div class="p-3 bg-dark rounded-3 border border-secondary border-opacity-25">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <span class="small text-muted font-monospace" id="elapsedLabel">00:00</span>
+            <input type="range" class="form-range flex-grow-1" id="playbackSlider" min="0" max="@(Math.Max(0, Model.Count - 1))" value="0" step="1" />
+            <span class="small text-muted font-monospace" id="totalDurationLabel">100%</span>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-primary" id="playPauseBtn">
+                    <i class="bi bi-play-fill me-1"></i>Play
+                </button>
+                <button type="button" class="btn btn-outline-secondary" id="restartBtn">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Restart
+                </button>
+            </div>
+
+            <!-- Playback Speed -->
+            <div class="d-flex align-items-center bg-secondary bg-opacity-25 p-1 rounded-3">
+                <span class="small text-muted px-2 fw-semibold">Speed:</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary speed-pill" onclick="setPlaybackSpeed(0.5, this)">0.5x</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary speed-pill active" onclick="setPlaybackSpeed(1, this)">1x</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary speed-pill" onclick="setPlaybackSpeed(2, this)">2x</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary speed-pill" onclick="setPlaybackSpeed(5, this)">5x</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const points = [
+        @foreach (var p in Model)
+        {
+            <text>{ lat: @p.Latitude, lng: @p.Longitude, speed: @p.Speed, heading: @p.Heading, time: '@p.RecordedAt.ToLocalTime().ToString("HH:mm:ss")' },</text>
+        }
+    ];
+
+    let currentIndex = 0;
+    let isPlaying = false;
+    let playbackInterval = null;
+    let speedMultiplier = 1;
+    let map = null;
+    let polyline = null;
+    let vehicleMarker = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof L === 'undefined' || !document.getElementById('playbackMap') || points.length === 0) return;
+
+        // Init Map
+        map = L.map('playbackMap');
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+
+        const latLngs = points.map(p => [p.lat, p.lng]);
+
+        // Draw Historical Path
+        polyline = L.polyline(latLngs, {
+            color: '#3b82f6',
+            weight: 5,
+            opacity: 0.85,
+            dashArray: '8, 8'
+        }).addTo(map);
+
+        // Start & End Markers
+        L.marker(latLngs[0]).addTo(map).bindPopup('<b>Trip Origin</b>');
+        L.marker(latLngs[latLngs.length - 1]).addTo(map).bindPopup('<b>Trip Destination</b>');
+
+        // Animated Vehicle Marker
+        const vehicleIcon = L.divIcon({
+            className: 'playback-vehicle-marker',
+            html: `
+                <div style="width: 32px; height: 32px; border-radius: 50%; background: #10b981; border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; transform: rotate(${points[0].heading}deg);" id="playbackMarkerIcon">
+                    <i class="bi bi-arrow-up-circle-fill text-white fs-5"></i>
+                </div>
+            `,
+            iconSize: [32, 32],
+            iconAnchor: [16, 16]
+        });
+
+        vehicleMarker = L.marker(latLngs[0], { icon: vehicleIcon }).addTo(map);
+
+        map.fitBounds(polyline.getBounds(), { padding: [50, 50] });
+
+        // Wire Controls
+        document.getElementById('playPauseBtn').addEventListener('click', togglePlay);
+        document.getElementById('restartBtn').addEventListener('click', restart);
+        document.getElementById('playbackSlider').addEventListener('input', (e) => {
+            jumpTo(parseInt(e.target.value));
+        });
+
+        updateHUD(0);
+    });
+
+    function togglePlay() {
+        if (isPlaying) {
+            pause();
+        } else {
+            play();
+        }
+    }
+
+    function play() {
+        if (currentIndex >= points.length - 1) {
+            currentIndex = 0;
+        }
+        isPlaying = true;
+        document.getElementById('playPauseBtn').innerHTML = '<i class="bi bi-pause-fill me-1"></i>Pause';
+        
+        clearInterval(playbackInterval);
+        playbackInterval = setInterval(step, 800 / speedMultiplier);
+    }
+
+    function pause() {
+        isPlaying = false;
+        clearInterval(playbackInterval);
+        document.getElementById('playPauseBtn').innerHTML = '<i class="bi bi-play-fill me-1"></i>Play';
+    }
+
+    function restart() {
+        pause();
+        jumpTo(0);
+    }
+
+    function step() {
+        if (currentIndex < points.length - 1) {
+            currentIndex++;
+            jumpTo(currentIndex);
+        } else {
+            pause();
+        }
+    }
+
+    function jumpTo(index) {
+        currentIndex = index;
+        const p = points[index];
+        vehicleMarker.setLatLng([p.lat, p.lng]);
+
+        const iconEl = document.getElementById('playbackMarkerIcon');
+        if (iconEl) iconEl.style.transform = `rotate(${p.heading}deg)`;
+
+        document.getElementById('playbackSlider').value = index;
+        updateHUD(index);
+    }
+
+    function updateHUD(index) {
+        const p = points[index];
+        document.getElementById('hudTime').innerText = p.time;
+        document.getElementById('hudSpeed').innerText = `${Math.round(p.speed)} km/h`;
+        document.getElementById('hudHeading').innerText = `${Math.round(p.heading)}°`;
+        document.getElementById('hudPointIndex').innerText = `${index + 1} / ${points.length}`;
+        document.getElementById('elapsedLabel').innerText = p.time;
+    }
+
+    function setPlaybackSpeed(spd, btn) {
+        speedMultiplier = spd;
+        document.querySelectorAll('.speed-pill').forEach(b => b.classList.remove('active', 'btn-primary'));
+        btn.classList.add('active', 'btn-primary');
+
+        if (isPlaying) {
+            clearInterval(playbackInterval);
+            playbackInterval = setInterval(step, 800 / speedMultiplier);
+        }
+    }
+</script>
+}

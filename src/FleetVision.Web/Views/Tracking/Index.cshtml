@@ -1,0 +1,110 @@
+@{
+    ViewData["Title"] = "Real-Time Vehicle Tracking";
+    ViewData["Subtitle"] = "Interactive GPS telemetry monitoring with live SignalR stream";
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<div class="row g-3">
+    <div class="col-12">
+        <div class="map-view-container">
+            <div id="trackingMap"></div>
+
+            <!-- Top Left Floating Controls -->
+            <div class="position-absolute top-0 start-0 m-3 z-3 d-flex flex-wrap gap-2">
+                <div class="bg-dark bg-opacity-75 backdrop-blur p-2 rounded-3 border border-secondary border-opacity-25 shadow d-flex align-items-center gap-2">
+                    <span class="small fw-semibold text-white px-2"><i class="bi bi-funnel-fill text-primary me-1"></i>Filter:</span>
+                    <select class="form-select form-select-sm bg-dark text-white border-secondary border-opacity-50" id="mapStatusFilter" style="width: 140px;">
+                        <option value="all">All Vehicles</option>
+                        <option value="moving">Moving Only</option>
+                        <option value="idle">Idle Only</option>
+                        <option value="offline">Offline Only</option>
+                    </select>
+                </div>
+
+                <button class="btn btn-dark btn-sm bg-opacity-75 backdrop-blur border border-secondary border-opacity-25 shadow text-white d-flex align-items-center gap-1" id="mapFitAllBtn" title="Fit all fleet on map">
+                    <i class="bi bi-arrows-fullscreen text-info"></i> Fit All
+                </button>
+
+                <a href="/Simulator" class="btn btn-dark btn-sm bg-opacity-75 backdrop-blur border border-secondary border-opacity-25 shadow text-white d-flex align-items-center gap-1">
+                    <i class="bi bi-cpu-fill text-warning"></i> Simulator Console
+                </a>
+            </div>
+
+            <!-- Floating Vehicle Detail Drawer (Right Side) -->
+            <div class="map-overlay-panel d-none" id="vehicleDetailDrawer">
+                <div class="d-flex align-items-center justify-content-between mb-3 border-bottom border-secondary border-opacity-25 pb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="live-pulse"></span>
+                        <h6 class="fw-bold mb-0 text-white" id="drawerVehicleNumber">PB10AB1234</h6>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white btn-sm" id="closeDrawerBtn" aria-label="Close"></button>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">Status:</span>
+                        <span class="badge bg-success px-2 py-1" id="drawerStatusBadge">Moving</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">Vehicle Model:</span>
+                        <span class="text-white small fw-semibold" id="drawerVehicleName">Alpha Express Courier</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">Assigned Driver:</span>
+                        <span class="text-white small fw-semibold" id="drawerDriverName">Harpreet Singh</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">Current Speed:</span>
+                        <span class="text-info fw-bold" id="drawerSpeed">58 km/h</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">Heading / Direction:</span>
+                        <span class="text-white small" id="drawerHeading">320° NW</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">Current Fuel Level:</span>
+                        <span class="text-warning small fw-semibold" id="drawerFuel">62 / 75 L</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">GPS Coordinates:</span>
+                        <span class="text-white small font-monospace" id="drawerLocation">30.9250, 75.8450</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">Last Telemetry:</span>
+                        <span class="text-muted small" id="drawerLastUpdated">Just now</span>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-info btn-sm" id="drawerCenterBtn">
+                        <i class="bi bi-crosshair me-1"></i>Center on Vehicle
+                    </button>
+                    <a href="#" class="btn btn-primary btn-sm" id="drawerDetailsBtn">
+                        <i class="bi bi-info-circle me-1"></i>View Full Vehicle Details
+                    </a>
+                    <a href="#" class="btn btn-outline-secondary btn-sm" id="drawerTripsBtn">
+                        <i class="bi bi-clock-history me-1"></i>Trip History & Replay
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/tracking-map.js" asp-append-version="true"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const trackingApp = new LiveTrackingMap('trackingMap');
+            @if (ViewBag.InitialVehicleId != null)
+            {
+                <text>
+                setTimeout(() => {
+                    trackingApp.selectVehicle(@ViewBag.InitialVehicleId);
+                }, 1000);
+                </text>
+            }
+        });
+    </script>
+}

@@ -1,0 +1,25 @@
+@{
+    var title = ViewData["Title"]?.ToString() ?? "Page";
+    var subtitle = ViewData["Subtitle"]?.ToString() ?? "";
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Dashboard";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb breadcrumb-custom mb-1">
+                <li class="breadcrumb-item"><a href="/"><i class="bi bi-house-door"></i> Home</a></li>
+                @if (controller != "Dashboard")
+                {
+                    <li class="breadcrumb-item"><a href="/@controller">@controller</a></li>
+                }
+                <li class="breadcrumb-item active" aria-current="page">@title</li>
+            </ol>
+        </nav>
+        <h2 class="h4 fw-bold mb-0">@title</h2>
+        @if (!string.IsNullOrEmpty(subtitle))
+        {
+            <p class="text-muted small mb-0">@subtitle</p>
+        }
+    </div>
+</div>

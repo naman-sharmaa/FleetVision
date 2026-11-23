@@ -1,0 +1,61 @@
+@model Driver
+@{
+    ViewData["Title"] = $"Edit Driver {Model.User?.FullName}";
+    ViewData["Subtitle"] = "Update driver license, contact info, and vehicle assignment";
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="fv-card">
+            <form asp-action="Edit" method="post" asp-route-id="@Model.Id">
+                @Html.AntiForgeryToken()
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Full Legal Name</label>
+                        <input type="text" name="fullName" class="form-control" value="@Model.User?.FullName" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Account Email</label>
+                        <input type="email" class="form-control" value="@Model.User?.Email" disabled />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Phone Number</label>
+                        <input type="text" name="phoneNumber" class="form-control" value="@Model.PhoneNumber" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Driving License Number</label>
+                        <input type="text" name="licenseNumber" class="form-control" value="@Model.LicenseNumber" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">License Expiry Date</label>
+                        <input type="date" name="licenseExpiry" class="form-control" value="@Model.LicenseExpiry.ToString("yyyy-MM-dd")" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Employment Status</label>
+                        <select name="employmentStatus" class="form-select" asp-items="Html.GetEnumSelectList<EmploymentStatus>()"></select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Assigned Vehicle</label>
+                        <select name="assignedVehicleId" class="form-select" asp-items="ViewBag.Vehicles">
+                            <option value="">-- No Vehicle Assigned --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top border-secondary border-opacity-10">
+                    <a href="/Drivers" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-1"></i>Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

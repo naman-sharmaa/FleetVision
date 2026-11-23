@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FleetVision.Application/FleetVision.Application.csproj" />
+    <Project Path="src/FleetVision.Core/FleetVision.Core.csproj" />
+    <Project Path="src/FleetVision.Infrastructure/FleetVision.Infrastructure.csproj" />
+    <Project Path="src/FleetVision.Web/FleetVision.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FleetVision.IntegrationTests/FleetVision.IntegrationTests.csproj" />
+    <Project Path="tests/FleetVision.UnitTests/FleetVision.UnitTests.csproj" />
+  </Folder>
+</Solution>

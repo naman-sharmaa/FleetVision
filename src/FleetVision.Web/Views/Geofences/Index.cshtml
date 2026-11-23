@@ -1,0 +1,209 @@
+@model IEnumerable<Geofence>
+@{
+    ViewData["Title"] = "Geofencing & Boundary Control";
+    ViewData["Subtitle"] = "Define virtual perimeters, restricted zones, and logistics hubs";
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<div class="row g-3 mb-4">
+    <!-- Map Preview -->
+    <div class="col-lg-8">
+        <div class="fv-card h-100">
+            <div class="fv-card-header">
+                <h5 class="fv-card-title"><i class="bi bi-bounding-box-circles text-primary me-2"></i>Active Geofence Radar</h5>
+                <span class="small text-muted"><i class="bi bi-info-circle me-1"></i>Click anywhere on map to pre-fill coordinates</span>
+            </div>
+            <div style="height: 440px; border-radius: 8px; overflow: hidden; position: relative;">
+                <div id="geofenceMap" style="width: 100%; height: 100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Add Form -->
+    <div class="col-lg-4">
+        <div class="fv-card h-100">
+            <h5 class="fv-card-title mb-3"><i class="bi bi-plus-circle text-success me-2"></i>Create New Geofence</h5>
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-uppercase text-muted">Geofence Name</label>
+                    <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g. Ludhiana Dry Port" required />
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-uppercase text-muted">Description</label>
+                    <input type="text" name="description" class="form-control form-control-sm" placeholder="Cargo loading area" />
+                </div>
+
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Shape</label>
+                        <select name="shapeType" id="geofenceShapeSelect" class="form-select form-select-sm" onchange="toggleShapeInputs()">
+                            <option value="Circle">Circular</option>
+                            <option value="Polygon">Polygon (JSON)</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Zone Type</label>
+                        <select name="geofenceType" class="form-select form-select-sm">
+                            <option value="PermittedZone">Permitted Area</option>
+                            <option value="RestrictedZone">Restricted Zone</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="circularInputs">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-uppercase text-muted">Center Lat</label>
+                            <input type="number" step="0.0001" name="centerLatitude" id="centerLatInput" class="form-control form-control-sm" value="30.9010" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-uppercase text-muted">Center Long</label>
+                            <input type="number" step="0.0001" name="centerLongitude" id="centerLngInput" class="form-control form-control-sm" value="75.8573" required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Radius (Meters)</label>
+                        <input type="number" step="50" name="radius" class="form-control form-control-sm" value="1000" />
+                    </div>
+                </div>
+
+                <div id="polygonInputs" class="d-none mb-3">
+                    <label class="form-label small fw-semibold text-uppercase text-muted">Polygon Coordinates (JSON)</label>
+                    <textarea name="polygonCoordinates" class="form-control form-control-sm font-monospace" rows="3" placeholder="[[30.90, 75.85], [30.95, 75.88], [30.92, 75.92]]"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-sm w-100">
+                    <i class="bi bi-check2-circle me-1"></i>Save Geofence
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Geofences List Table -->
+<div class="fv-card p-0 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th class="ps-3">Zone Name</th>
+                    <th>Zone Type</th>
+                    <th>Shape</th>
+                    <th>Center / Coordinates</th>
+                    <th>Radius</th>
+                    <th>Status</th>
+                    <th class="text-end pe-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var g in Model)
+                {
+                    var isRestricted = g.GeofenceType == GeofenceType.RestrictedZone;
+                    <tr>
+                        <td class="ps-3">
+                            <div class="fw-bold">@g.Name</div>
+                            <div class="text-muted small">@g.Description</div>
+                        </td>
+                        <td>
+                            <span class="badge @(isRestricted ? "badge-alert" : "bg-primary bg-opacity-10 text-primary")">
+                                @(isRestricted ? "Restricted Zone" : "Permitted Hub")
+                            </span>
+                        </td>
+                        <td><span class="badge bg-secondary bg-opacity-25 text-body">@g.ShapeType</span></td>
+                        <td class="font-monospace small">@g.CenterLatitude.ToString("F4"), @g.CenterLongitude.ToString("F4")</td>
+                        <td>@(g.ShapeType == GeofenceShapeType.Circle ? $"{g.Radius} m" : "Polygon Boundary")</td>
+                        <td>
+                            <form asp-action="Toggle" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@g.Id" />
+                                <button type="submit" class="btn btn-sm @(g.IsActive ? "btn-outline-success" : "btn-outline-secondary") py-0 px-2" style="font-size: 0.75rem;">
+                                    @(g.IsActive ? "Active" : "Inactive")
+                                </button>
+                            </form>
+                        </td>
+                        <td class="text-end pe-3">
+                            <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Delete geofence @g.Name?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@g.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function toggleShapeInputs() {
+        const shape = document.getElementById('geofenceShapeSelect').value;
+        const circ = document.getElementById('circularInputs');
+        const poly = document.getElementById('polygonInputs');
+        if (shape === 'Polygon') {
+            circ.classList.add('d-none');
+            poly.classList.remove('d-none');
+        } else {
+            circ.classList.remove('d-none');
+            poly.classList.add('d-none');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof L !== 'undefined' && document.getElementById('geofenceMap')) {
+            const map = L.map('geofenceMap').setView([30.9010, 75.8573], 9);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(map);
+
+            // Render existing geofences
+            @foreach (var g in Model)
+            {
+                var isRestricted = g.GeofenceType == GeofenceType.RestrictedZone;
+                var color = isRestricted ? "#ef4444" : "#3b82f6";
+                if (g.ShapeType == GeofenceShapeType.Circle)
+                {
+                    <text>
+                    L.circle([@g.CenterLatitude, @g.CenterLongitude], {
+                        color: '@color',
+                        fillColor: '@color',
+                        fillOpacity: 0.15,
+                        weight: 2,
+                        radius: @g.Radius
+                    }).addTo(map).bindTooltip('<b>@g.Name</b><br>@g.GeofenceType (@g.Radius m)');
+                    </text>
+                }
+                else if (g.ShapeType == GeofenceShapeType.Polygon && !string.IsNullOrWhiteSpace(g.PolygonCoordinates))
+                {
+                    <text>
+                    try {
+                        const polyCoords = @Html.Raw(g.PolygonCoordinates);
+                        L.polygon(polyCoords, {
+                            color: '@color',
+                            fillColor: '@color',
+                            fillOpacity: 0.15,
+                            weight: 2
+                        }).addTo(map).bindTooltip('<b>@g.Name</b><br>@g.GeofenceType');
+                    } catch(e) {}
+                    </text>
+                }
+            }
+
+            // Click map to pre-fill coordinates
+            map.on('click', (e) => {
+                document.getElementById('centerLatInput').value = e.latlng.lat.toFixed(4);
+                document.getElementById('centerLngInput').value = e.latlng.lng.toFixed(4);
+                showToast('Coordinates Selected', `Set to ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`, 'info');
+            });
+        }
+    });
+</script>
+}

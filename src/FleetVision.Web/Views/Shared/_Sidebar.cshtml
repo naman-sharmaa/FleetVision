@@ -1,0 +1,97 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+}
+
+<aside class="app-sidebar" id="appSidebar">
+    <div class="sidebar-header">
+        <a href="/" class="sidebar-brand">
+            <i class="bi bi-geo-alt-fill text-primary"></i>
+            <span>Fleet<span class="text-primary">Vision</span></span>
+        </a>
+    </div>
+
+    <ul class="sidebar-menu">
+        <li class="menu-header">Monitoring</li>
+        <li class="nav-item-custom">
+            <a href="/Dashboard" class="nav-link-custom @(currentController == "Dashboard" ? "active" : "")">
+                <i class="bi bi-speedometer2"></i>
+                <span>Dashboard</span>
+            </a>
+        </li>
+        <li class="nav-item-custom">
+            <a href="/Tracking" class="nav-link-custom @(currentController == "Tracking" ? "active" : "")">
+                <i class="bi bi-pin-map-fill"></i>
+                <span>Live Tracking</span>
+            </a>
+        </li>
+        <li class="nav-item-custom">
+            <a href="/Simulator" class="nav-link-custom @(currentController == "Simulator" ? "active" : "")">
+                <i class="bi bi-cpu-fill text-info"></i>
+                <span>GPS Simulator</span>
+            </a>
+        </li>
+
+        <li class="menu-header">Fleet Operations</li>
+        <li class="nav-item-custom">
+            <a href="/Vehicles" class="nav-link-custom @(currentController == "Vehicles" ? "active" : "")">
+                <i class="bi bi-truck"></i>
+                <span>Vehicles</span>
+            </a>
+        </li>
+        <li class="nav-item-custom">
+            <a href="/Drivers" class="nav-link-custom @(currentController == "Drivers" ? "active" : "")">
+                <i class="bi bi-person-badge"></i>
+                <span>Drivers</span>
+            </a>
+        </li>
+        <li class="nav-item-custom">
+            <a href="/Trips" class="nav-link-custom @(currentController == "Trips" ? "active" : "")">
+                <i class="bi bi-signpost-split"></i>
+                <span>Trips & History</span>
+            </a>
+        </li>
+        <li class="nav-item-custom">
+            <a href="/Geofences" class="nav-link-custom @(currentController == "Geofences" ? "active" : "")">
+                <i class="bi bi-bounding-box-circles"></i>
+                <span>Geofencing</span>
+            </a>
+        </li>
+
+        <li class="menu-header">Intelligence</li>
+        <li class="nav-item-custom">
+            <a href="/Alerts" class="nav-link-custom @(currentController == "Alerts" ? "active" : "")">
+                <i class="bi bi-shield-exclamation text-warning"></i>
+                <span>Alert Center</span>
+            </a>
+        </li>
+        <li class="nav-item-custom">
+            <a href="/Analytics" class="nav-link-custom @(currentController == "Analytics" ? "active" : "")">
+                <i class="bi bi-bar-chart-line-fill"></i>
+                <span>Analytics</span>
+            </a>
+        </li>
+        <li class="nav-item-custom">
+            <a href="/Maintenance" class="nav-link-custom @(currentController == "Maintenance" ? "active" : "")">
+                <i class="bi bi-tools"></i>
+                <span>Maintenance</span>
+            </a>
+        </li>
+
+        <li class="menu-header">System</li>
+        <li class="nav-item-custom">
+            <a href="/Settings" class="nav-link-custom @(currentController == "Settings" ? "active" : "")">
+                <i class="bi bi-gear-fill"></i>
+                <span>Settings</span>
+            </a>
+        </li>
+    </ul>
+
+    <div class="p-3 border-top border-secondary border-opacity-25 text-center text-muted small">
+        <div class="d-flex align-items-center justify-content-center gap-2 mb-1">
+            <span class="live-pulse"></span>
+            <span class="fw-semibold text-light">OSRM Live Engine</span>
+        </div>
+        <span>FleetVision v2.0 Enterprise</span>
+    </div>
+</aside>

@@ -1,0 +1,178 @@
+@model IEnumerable<Alert>
+@{
+    ViewData["Title"] = "Smart Alert Center";
+    ViewData["Subtitle"] = "Real-time incident response, overspeeding, geofence, and SOS monitoring";
+    var vehicles = ViewBag.Vehicles as List<Vehicle> ?? new List<Vehicle>();
+    var criticalCount = Model.Count(a => a.Severity == AlertSeverity.Critical && !a.IsAcknowledged);
+    var highCount = Model.Count(a => a.Severity == AlertSeverity.High && !a.IsAcknowledged);
+    var unackCount = Model.Count(a => !a.IsAcknowledged);
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<!-- Alert KPI Cards & SOS Trigger -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="fv-card stat-card border-danger border-opacity-50">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-label">Critical SOS</span>
+                <div class="stat-icon bg-danger bg-opacity-20 text-danger">
+                    <i class="bi bi-exclamation-octagon-fill"></i>
+                </div>
+            </div>
+            <div class="stat-value text-danger">@criticalCount</div>
+            <div class="small text-muted mt-1">Requires immediate response</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fv-card stat-card border-warning border-opacity-50">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-label">High Severity</span>
+                <div class="stat-icon bg-warning bg-opacity-20 text-warning">
+                    <i class="bi bi-shield-exclamation"></i>
+                </div>
+            </div>
+            <div class="stat-value text-warning">@highCount</div>
+            <div class="small text-muted mt-1">Overspeed / Geofence breach</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fv-card stat-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="stat-label">Unacknowledged</span>
+                <div class="stat-icon bg-info bg-opacity-20 text-info">
+                    <i class="bi bi-bell"></i>
+                </div>
+            </div>
+            <div class="stat-value text-info">@unackCount</div>
+            <div class="small text-muted mt-1">Pending review</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fv-card h-100 d-flex flex-column justify-content-center bg-danger bg-opacity-10 border-danger border-opacity-25">
+            <h6 class="fw-bold text-danger mb-1"><i class="bi bi-broadcast me-1"></i>Demo SOS Panic Trigger</h6>
+            <p class="text-muted small mb-2" style="font-size: 0.75rem;">Simulate driver emergency beacon broadcast</p>
+            <form asp-action="TriggerSos" method="post" class="d-flex gap-2">
+                @Html.AntiForgeryToken()
+                <select name="vehicleId" class="form-select form-select-sm" style="max-width: 150px;">
+                    @foreach (var v in vehicles)
+                    {
+                        <option value="@v.Id">@v.VehicleNumber</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-sm btn-danger flex-fill">Trigger SOS</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Filters Bar -->
+<div class="fv-card mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="btn-group btn-group-sm">
+            <a href="/Alerts" class="btn btn-outline-secondary @(string.IsNullOrEmpty(ViewBag.CurrentSeverity) && ViewBag.UnackOnly != true ? "active" : "")">All Alerts</a>
+            <a href="/Alerts?unackOnly=true" class="btn btn-outline-secondary @(ViewBag.UnackOnly == true ? "active" : "")">Unacknowledged</a>
+            <a href="/Alerts?severity=Critical" class="btn btn-outline-danger @(ViewBag.CurrentSeverity == "Critical" ? "active" : "")">Critical</a>
+            <a href="/Alerts?severity=High" class="btn btn-outline-warning @(ViewBag.CurrentSeverity == "High" ? "active" : "")">High</a>
+            <a href="/Alerts?severity=Medium" class="btn btn-outline-info @(ViewBag.CurrentSeverity == "Medium" ? "active" : "")">Medium</a>
+            <a href="/Alerts?severity=Low" class="btn btn-outline-secondary @(ViewBag.CurrentSeverity == "Low" ? "active" : "")">Low</a>
+        </div>
+
+        <form method="get" class="d-flex gap-2">
+            <select name="vehicleId" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 180px;">
+                <option value="">All Vehicles</option>
+                @foreach (var v in vehicles)
+                {
+                    <option value="@v.Id" selected="@(ViewBag.CurrentVehicleId == v.Id)">@v.VehicleNumber</option>
+                }
+            </select>
+        </form>
+    </div>
+</div>
+
+<!-- Alerts Table -->
+<div class="fv-card p-0 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th class="ps-3">Vehicle</th>
+                    <th>Alert Title & Description</th>
+                    <th>Category</th>
+                    <th>Severity</th>
+                    <th>Timestamp</th>
+                    <th>Status</th>
+                    <th class="text-end pe-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-shield-check fs-1 d-block mb-2 text-success"></i>
+                            No alerts matching filter criteria.
+                        </td>
+                    </tr>
+                }
+                @foreach (var a in Model)
+                {
+                    var sevClass = a.Severity == AlertSeverity.Critical ? "badge-alert" :
+                                   a.Severity == AlertSeverity.High ? "bg-warning bg-opacity-25 text-warning" :
+                                   a.Severity == AlertSeverity.Medium ? "bg-info bg-opacity-25 text-info" : "bg-secondary bg-opacity-25 text-body";
+
+                    <tr>
+                        <td class="ps-3">
+                            <a href="/Vehicles/Details/@a.VehicleId" class="fw-bold text-decoration-none text-body">
+                                @(a.Vehicle?.VehicleNumber ?? $"Vehicle #{a.VehicleId}")
+                            </a>
+                        </td>
+                        <td>
+                            <div class="fw-semibold small">@a.Title</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">@a.Description</div>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary bg-opacity-10 text-body small">@a.AlertType</span>
+                        </td>
+                        <td>
+                            <span class="badge @sevClass">@a.Severity</span>
+                        </td>
+                        <td class="small">
+                            <div>@a.CreatedAt.ToLocalTime().ToString("HH:mm:ss")</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">@a.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</div>
+                        </td>
+                        <td>
+                            @if (a.IsAcknowledged)
+                            {
+                                <span class="badge bg-success bg-opacity-10 text-success">
+                                    <i class="bi bi-check2 me-1"></i>Ack by @(a.AcknowledgedBy?.Split('@')[0] ?? "Admin")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger bg-opacity-10 text-danger">Active</span>
+                            }
+                        </td>
+                        <td class="text-end pe-3">
+                            <div class="btn-group btn-group-sm">
+                                <a href="/Tracking?vehicleId=@a.VehicleId" class="btn btn-outline-info" title="Locate on Map">
+                                    <i class="bi bi-geo-alt"></i>
+                                </a>
+                                @if (!a.IsAcknowledged)
+                                {
+                                    <form asp-action="Acknowledge" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@a.Id" />
+                                        <button type="submit" class="btn btn-outline-success" title="Acknowledge Alert">
+                                            <i class="bi bi-check-lg"></i>
+                                        </button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

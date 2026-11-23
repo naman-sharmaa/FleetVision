@@ -1,0 +1,126 @@
+@model UpdateVehicleDto
+@{
+    ViewData["Title"] = $"Edit Vehicle {Model.VehicleName}";
+    ViewData["Subtitle"] = "Modify specifications, health status, and driver assignments";
+}
+
+@await Html.PartialAsync("_Breadcrumbs")
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="fv-card">
+            <form asp-action="Edit" method="post" asp-route-id="@Model.Id">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Id" />
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert alert-danger py-2 small mb-3">
+                        <div asp-validation-summary="All"></div>
+                    </div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="VehicleName" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <input asp-for="VehicleName" class="form-control" required />
+                        <span asp-validation-for="VehicleName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="VehicleType" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <select asp-for="VehicleType" class="form-select" asp-items="Html.GetEnumSelectList<VehicleType>()"></select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="Manufacturer" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <input asp-for="Manufacturer" class="form-control" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="Model" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <input asp-for="Model" class="form-control" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="FuelType" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <select asp-for="FuelType" class="form-select" asp-items="Html.GetEnumSelectList<FuelType>()"></select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="FuelCapacity" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <input asp-for="FuelCapacity" class="form-control" type="number" step="1" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="CurrentFuelLevel" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <input asp-for="CurrentFuelLevel" class="form-control" type="number" step="1" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="MaximumSpeed" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <input asp-for="MaximumSpeed" class="form-control" type="number" step="1" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="HealthStatus" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <select asp-for="HealthStatus" class="form-select">
+                            <option value="Good">Good</option>
+                            <option value="Warning">Warning</option>
+                            <option value="Needs Service">Needs Service</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="MaintenanceDueDate" class="form-label small fw-semibold text-uppercase text-muted"></label>
+                        <input asp-for="MaintenanceDueDate" class="form-control" type="date" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold text-uppercase text-muted">Assigned Driver</label>
+                        <select asp-for="AssignedDriverId" class="form-select" asp-items="ViewBag.Drivers">
+                            <option value="">-- No Driver Assigned --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top border-secondary border-opacity-10">
+                    <button type="button" class="btn btn-outline-danger" onclick="confirmDelete(@Model.Id)">
+                        <i class="bi bi-trash me-1"></i>Archive Vehicle
+                    </button>
+                    <div class="d-flex gap-2">
+                        <a href="/Vehicles/Details/@Model.Id" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-1"></i>Save Changes</button>
+                    </div>
+                </div>
+            </form>
+
+            <form id="deleteForm-@Model.Id" method="post" action="/Vehicles/Delete/@Model.Id" class="d-none">
+                @Html.AntiForgeryToken()
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function confirmDelete(id) {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: 'Archive Vehicle?',
+                text: 'This vehicle will be soft-deleted. Historical telemetry and trip logs are strictly preserved.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                confirmButtonText: 'Yes, Archive'
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    document.getElementById(`deleteForm-${id}`).submit();
+                }
+            });
+        } else if (confirm('Are you sure you want to archive this vehicle?')) {
+            document.getElementById(`deleteForm-${id}`).submit();
+        }
+    }
+</script>
+}
