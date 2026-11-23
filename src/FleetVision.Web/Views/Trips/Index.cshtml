@@ -61,9 +61,9 @@
                 @foreach (var t in Model)
                 {
                     <tr>
-                        <td class="ps-3 fw-bold text-muted">#@t.Id</td>
+                        <td class="ps-3 fw-bold text-secondary">#@t.Id</td>
                         <td>
-                            <a href="/Vehicles/Details/@t.VehicleId" class="fw-bold text-decoration-none text-body">
+                            <a href="/Vehicles/Details/@t.VehicleId" class="fw-bold text-decoration-none vehicle-link">
                                 @(t.Vehicle?.VehicleNumber ?? "")
                             </a>
                         </td>

@@ -47,7 +47,7 @@
                     <tr>
                         <td class="ps-3">
                             <div class="d-flex align-items-center gap-2">
-                                <div class="rounded-circle bg-secondary bg-opacity-25 text-body fw-bold d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
+                                <div class="rounded-circle bg-secondary bg-opacity-25 text-light fw-bold d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
                                     @(d.User?.FullName.Substring(0, 1) ?? "D")
                                 </div>
                                 <div>
@@ -60,10 +60,10 @@
                             <span class="small font-monospace">@d.PhoneNumber</span>
                         </td>
                         <td>
-                            <span class="badge bg-secondary bg-opacity-10 text-body font-monospace">@d.LicenseNumber</span>
+                            <span class="badge bg-secondary bg-opacity-10 text-light font-monospace">@d.LicenseNumber</span>
                         </td>
                         <td>
-                            <span class="small @(d.LicenseExpiry < DateTime.UtcNow.AddMonths(2) ? "text-danger fw-bold" : "text-body")">
+                            <span class="small @(d.LicenseExpiry < DateTime.UtcNow.AddMonths(2) ? "text-danger fw-bold" : "text-light")">
                                 @d.LicenseExpiry.ToString("dd MMM yyyy")
                             </span>
                         </td>

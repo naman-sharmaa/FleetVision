@@ -79,7 +79,7 @@
                     @(User.Identity?.IsAuthenticated == true ? (User.Identity.Name?.Substring(0, 1).ToUpper() ?? "U") : "A")
                 </div>
                 <div class="text-start d-none d-md-block">
-                    <div class="fw-semibold text-body small">@(User.Identity?.IsAuthenticated == true ? User.Identity.Name : "Admin User")</div>
+                    <div class="fw-semibold text-light small">@(User.Identity?.IsAuthenticated == true ? User.Identity.Name : "Admin User")</div>
                     <div class="text-muted" style="font-size: 0.7rem;">Fleet Manager</div>
                 </div>
                 <i class="bi bi-chevron-down text-muted small"></i>

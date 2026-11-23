@@ -7,11 +7,13 @@
   const THEME_KEY = 'fleetvision_theme';
   const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
   document.documentElement.setAttribute('data-theme', savedTheme);
+  document.documentElement.setAttribute('data-bs-theme', savedTheme);
 
   window.toggleTheme = function () {
     const current = document.documentElement.getAttribute('data-theme') || 'dark';
     const next = current === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
+    document.documentElement.setAttribute('data-bs-theme', next);
     localStorage.setItem(THEME_KEY, next);
     updateThemeIcon(next);
     window.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: next } }));

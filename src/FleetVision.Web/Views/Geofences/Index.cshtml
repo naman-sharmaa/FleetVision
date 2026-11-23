@@ -114,7 +114,7 @@
                                 @(isRestricted ? "Restricted Zone" : "Permitted Hub")
                             </span>
                         </td>
-                        <td><span class="badge bg-secondary bg-opacity-25 text-body">@g.ShapeType</span></td>
+                        <td><span class="badge bg-secondary bg-opacity-25 text-light">@g.ShapeType</span></td>
                         <td class="font-monospace small">@g.CenterLatitude.ToString("F4"), @g.CenterLongitude.ToString("F4")</td>
                         <td>@(g.ShapeType == GeofenceShapeType.Circle ? $"{g.Radius} m" : "Polygon Boundary")</td>
                         <td>

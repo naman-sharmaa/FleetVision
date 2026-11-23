@@ -51,23 +51,23 @@
         <div id="playbackMap" style="width: 100%; height: 100%;"></div>
 
         <!-- Telemetry HUD Overlay (Top Right) -->
-        <div class="position-absolute top-0 end-0 m-3 z-3 bg-dark bg-opacity-85 backdrop-blur p-3 rounded-3 border border-secondary border-opacity-25 shadow text-white" style="width: 240px;">
-            <div class="small fw-semibold text-muted text-uppercase mb-2">Waypoint Telemetry</div>
+        <div class="position-absolute top-0 end-0 m-3 z-3 bg-dark bg-opacity-90 backdrop-blur p-3 rounded-3 border border-secondary border-opacity-50 shadow text-white" style="width: 240px;">
+            <div class="small fw-semibold text-light text-opacity-75 text-uppercase mb-2">Waypoint Telemetry</div>
             <div class="d-flex justify-content-between mb-1">
-                <span class="text-muted small">Recorded Time:</span>
-                <span class="small fw-bold" id="hudTime">--:--:--</span>
+                <span class="text-light text-opacity-75 small">Recorded Time:</span>
+                <span class="small fw-bold text-white" id="hudTime">--:--:--</span>
             </div>
             <div class="d-flex justify-content-between mb-1">
-                <span class="text-muted small">Instant Speed:</span>
+                <span class="text-light text-opacity-75 small">Instant Speed:</span>
                 <span class="small fw-bold text-success" id="hudSpeed">0 km/h</span>
             </div>
             <div class="d-flex justify-content-between mb-1">
-                <span class="text-muted small">Heading:</span>
+                <span class="text-light text-opacity-75 small">Heading:</span>
                 <span class="small text-info fw-bold" id="hudHeading">0°</span>
             </div>
             <div class="d-flex justify-content-between">
-                <span class="text-muted small">Point:</span>
-                <span class="small text-body" id="hudPointIndex">0 / @Model.Count</span>
+                <span class="text-light text-opacity-75 small">Point:</span>
+                <span class="small text-white fw-semibold" id="hudPointIndex">0 / @Model.Count</span>
             </div>
         </div>
     </div>
@@ -75,9 +75,9 @@
     <!-- Playback Control Bar -->
     <div class="p-3 bg-dark rounded-3 border border-secondary border-opacity-25">
         <div class="d-flex align-items-center gap-3 mb-3">
-            <span class="small text-muted font-monospace" id="elapsedLabel">00:00</span>
+            <span class="small text-light text-opacity-75 font-monospace" id="elapsedLabel">00:00</span>
             <input type="range" class="form-range flex-grow-1" id="playbackSlider" min="0" max="@(Math.Max(0, Model.Count - 1))" value="0" step="1" />
-            <span class="small text-muted font-monospace" id="totalDurationLabel">100%</span>
+            <span class="small text-light text-opacity-75 font-monospace" id="totalDurationLabel">100%</span>
         </div>
 
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -92,7 +92,7 @@
 
             <!-- Playback Speed -->
             <div class="d-flex align-items-center bg-secondary bg-opacity-25 p-1 rounded-3">
-                <span class="small text-muted px-2 fw-semibold">Speed:</span>
+                <span class="small text-light text-opacity-75 px-2 fw-semibold">Speed:</span>
                 <button type="button" class="btn btn-sm btn-outline-secondary speed-pill" onclick="setPlaybackSpeed(0.5, this)">0.5x</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary speed-pill active" onclick="setPlaybackSpeed(1, this)">1x</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary speed-pill" onclick="setPlaybackSpeed(2, this)">2x</button>

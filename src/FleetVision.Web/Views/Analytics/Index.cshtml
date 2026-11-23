@@ -66,7 +66,7 @@
         <div class="fv-card h-100">
             <div class="fv-card-header">
                 <h6 class="fv-card-title"><i class="bi bi-bar-chart text-primary me-2"></i>Distance Travelled by Vehicle (km)</h6>
-                <span class="badge bg-secondary bg-opacity-25 text-body small">Fleet Comparison</span>
+                <span class="badge bg-secondary bg-opacity-25 text-light small">Fleet Comparison</span>
             </div>
             <div style="height: 280px;">
                 <canvas id="vehicleDistanceChart"></canvas>
@@ -79,7 +79,7 @@
         <div class="fv-card h-100">
             <div class="fv-card-header">
                 <h6 class="fv-card-title"><i class="bi bi-pie-chart text-warning me-2"></i>Safety & Operational Incident Distribution</h6>
-                <span class="badge bg-secondary bg-opacity-25 text-body small">Alert Categories</span>
+                <span class="badge bg-secondary bg-opacity-25 text-light small">Alert Categories</span>
             </div>
             <div style="height: 280px; position: relative;">
                 <canvas id="alertCategoryChart"></canvas>
@@ -92,7 +92,7 @@
         <div class="fv-card h-100">
             <div class="fv-card-header">
                 <h6 class="fv-card-title"><i class="bi bi-speedometer2 text-info me-2"></i>Fleet Speed Profile (km/h)</h6>
-                <span class="badge bg-secondary bg-opacity-25 text-body small">Recorded Telemetry Samples</span>
+                <span class="badge bg-secondary bg-opacity-25 text-light small">Recorded Telemetry Samples</span>
             </div>
             <div style="height: 280px;">
                 <canvas id="speedProfileChart"></canvas>
@@ -105,7 +105,7 @@
         <div class="fv-card h-100">
             <div class="fv-card-header">
                 <h6 class="fv-card-title"><i class="bi bi-fuel-pump text-warning me-2"></i>Fuel Burn by Vehicle Type (Liters)</h6>
-                <span class="badge bg-secondary bg-opacity-25 text-body small">Class Economics</span>
+                <span class="badge bg-secondary bg-opacity-25 text-light small">Class Economics</span>
             </div>
             <div style="height: 280px;">
                 <canvas id="fuelClassChart"></canvas>
@@ -142,7 +142,7 @@
                     var driverAvgSpeed = dt.Average(t => t.AverageSpeed);
                     <tr>
                         <td class="ps-3 fw-bold">@dt.Key</td>
-                        <td><span class="badge bg-secondary bg-opacity-10 text-body font-monospace">@dt.First().Driver?.LicenseNumber</span></td>
+                        <td><span class="badge bg-secondary bg-opacity-10 text-light font-monospace">@dt.First().Driver?.LicenseNumber</span></td>
                         <td><span class="badge bg-primary bg-opacity-10 text-primary">@dt.First().Vehicle?.VehicleNumber</span></td>
                         <td class="fw-bold">@Math.Round(driverDist, 1) km</td>
                         <td>@Math.Round(driverAvgSpeed, 1) km/h</td>

@@ -119,11 +119,11 @@
                 {
                     var sevClass = a.Severity == AlertSeverity.Critical ? "badge-alert" :
                                    a.Severity == AlertSeverity.High ? "bg-warning bg-opacity-25 text-warning" :
-                                   a.Severity == AlertSeverity.Medium ? "bg-info bg-opacity-25 text-info" : "bg-secondary bg-opacity-25 text-body";
+                                   a.Severity == AlertSeverity.Medium ? "bg-info bg-opacity-25 text-info" : "bg-secondary bg-opacity-25 text-light";
 
                     <tr>
                         <td class="ps-3">
-                            <a href="/Vehicles/Details/@a.VehicleId" class="fw-bold text-decoration-none text-body">
+                            <a href="/Vehicles/Details/@a.VehicleId" class="fw-bold text-decoration-none vehicle-link">
                                 @(a.Vehicle?.VehicleNumber ?? $"Vehicle #{a.VehicleId}")
                             </a>
                         </td>
@@ -132,7 +132,7 @@
                             <div class="text-muted" style="font-size: 0.75rem;">@a.Description</div>
                         </td>
                         <td>
-                            <span class="badge bg-secondary bg-opacity-10 text-body small">@a.AlertType</span>
+                            <span class="badge bg-secondary bg-opacity-10 text-light small">@a.AlertType</span>
                         </td>
                         <td>
                             <span class="badge @sevClass">@a.Severity</span>
