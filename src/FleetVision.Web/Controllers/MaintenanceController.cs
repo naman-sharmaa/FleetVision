@@ -1,18 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using FleetVision.Application.Interfaces;
 using FleetVision.Core.Entities;
 using FleetVision.Core.Enums;
-using FleetVision.Infrastructure.Data;
 
 namespace FleetVision.Web.Controllers;
 
 public class MaintenanceController : Controller
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IFleetDataStore _store;
 
-    public MaintenanceController(ApplicationDbContext context)
+    public MaintenanceController(IFleetDataStore store)
     {
-        _context = context;
+        _store = store;
     }
 
     public async Task<IActionResult> Index()
@@ -20,14 +19,8 @@ public class MaintenanceController : Controller
         ViewData["Title"] = "Fleet Maintenance & Health";
         ViewData["Subtitle"] = "Service scheduling, repair logs, preventive upkeep, and vehicle health";
 
-        var records = await _context.MaintenanceRecords
-            .AsNoTracking()
-            .Include(m => m.Vehicle)
-            .OrderByDescending(m => m.ServiceDate)
-            .ToListAsync();
-
-        var vehicles = await _context.Vehicles.Where(v => !v.IsDeleted).ToListAsync();
-        ViewBag.Vehicles = vehicles;
+        var records = await _store.GetMaintenanceRecordsAsync();
+        ViewBag.Vehicles = await _store.GetVehiclesAsync();
 
         return View(records);
     }
@@ -45,8 +38,8 @@ public class MaintenanceController : Controller
         var record = new MaintenanceRecord
         {
             VehicleId = vehicleId,
-            MaintenanceType = maintenanceType,
-            Description = description ?? "",
+            MaintenanceType = maintenanceType.Trim(),
+            Description = description?.Trim() ?? "",
             Cost = cost,
             ServiceDate = serviceDate,
             NextServiceDate = nextServiceDate,
@@ -54,17 +47,7 @@ public class MaintenanceController : Controller
             Status = status
         };
 
-        await _context.MaintenanceRecords.AddAsync(record);
-
-        // Update vehicle maintenance due date and health status
-        var vehicle = await _context.Vehicles.FindAsync(vehicleId);
-        if (vehicle != null)
-        {
-            if (nextServiceDate.HasValue) vehicle.MaintenanceDueDate = nextServiceDate;
-            vehicle.HealthStatus = status == MaintenanceStatus.Completed ? "Good" : "Needs Service";
-        }
-
-        await _context.SaveChangesAsync();
+        await _store.CreateMaintenanceRecordAsync(record);
         TempData["SuccessMessage"] = "Maintenance record saved successfully.";
         return RedirectToAction(nameof(Index));
     }

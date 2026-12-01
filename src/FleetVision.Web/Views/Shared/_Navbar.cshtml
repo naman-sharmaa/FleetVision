@@ -5,21 +5,17 @@
         </button>
 
         <div class="d-none d-md-flex align-items-center gap-2">
-            <a href="/Simulator" class="badge rounded-pill text-decoration-none px-3 py-2 bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" id="topbarSimulatorBadge">
-                <i class="bi bi-cpu me-1"></i>
-                <span id="topbarSimulatorStatus">Simulator Ready</span>
+            <a href="/Tracking" class="badge rounded-pill text-decoration-none px-3 py-2 bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                <span class="live-pulse me-1"></span> Live Telemetry Active
             </a>
-            <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
-                <span class="live-pulse me-1"></span> SignalR Ready
-            </span>
         </div>
     </div>
 
     <div class="topbar-right">
-        <!-- Global Search -->
-        <div class="input-group input-group-sm d-none d-sm-flex" style="width: 240px;">
+        <!-- Quick Vehicle Search -->
+        <div class="input-group input-group-sm d-none d-sm-flex" style="width: 220px;">
             <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search text-muted"></i></span>
-            <input type="text" class="form-control border-start-0 ps-0" id="globalSearchInput" placeholder="Search vehicle, driver..." />
+            <input type="text" class="form-control border-start-0 ps-0" id="globalSearchInput" placeholder="Find vehicle (Enter)..." />
         </div>
 
         <!-- Theme Toggle -->
@@ -27,83 +23,63 @@
             <i class="bi bi-sun-fill text-warning" id="themeToggleIcon"></i>
         </button>
 
-        <!-- Notifications Dropdown -->
+        <!-- Real-Time Notifications Dropdown -->
         <div class="dropdown">
             <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 position-relative" type="button" id="notifDropdown" data-bs-toggle="dropdown" aria-expanded="false" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;">
                 <i class="bi bi-bell-fill"></i>
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="unreadNotifCount">
-                    3
-                </span>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" id="unreadNotifCount">0</span>
             </button>
-            <div class="dropdown-menu dropdown-menu-end shadow-lg p-0" style="width: 320px;" aria-labelledby="notifDropdown">
+            <div class="dropdown-menu dropdown-menu-end shadow-lg p-0" style="width: 330px;" aria-labelledby="notifDropdown">
                 <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
-                    <span class="fw-bold">Notifications</span>
-                    <a href="/Alerts" class="text-primary small text-decoration-none">View All</a>
+                    <span class="fw-bold">Active Alerts</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-link btn-sm p-0 text-success text-decoration-none" onclick="acknowledgeAllAlerts()">Clear All</button>
+                        <span class="text-muted">•</span>
+                        <a href="/Alerts" class="text-primary small text-decoration-none">View All</a>
+                    </div>
                 </div>
                 <div class="list-group list-group-flush" id="topbarNotifList" style="max-height: 280px; overflow-y: auto;">
-                    <div class="list-group-item list-group-item-action py-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
-                            <div>
-                                <div class="fw-semibold small">Overspeeding: PB10AB1234</div>
-                                <div class="text-muted" style="font-size: 0.75rem;">Vehicle exceeded 85 km/h on NH44</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="list-group-item list-group-item-action py-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-bounding-box text-warning fs-5"></i>
-                            <div>
-                                <div class="fw-semibold small">Geofence Entry: PB08CD5678</div>
-                                <div class="text-muted" style="font-size: 0.75rem;">Entered Ludhiana Logistics Hub</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="list-group-item list-group-item-action py-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-tools text-info fs-5"></i>
-                            <div>
-                                <div class="fw-semibold small">Maintenance Due: HR26EF9012</div>
-                                <div class="text-muted" style="font-size: 0.75rem;">Scheduled service due in 3 days</div>
-                            </div>
-                        </div>
-                    </div>
+                    <div class="p-3 text-center text-muted small">Checking alerts...</div>
                 </div>
             </div>
         </div>
 
-        <!-- User Menu -->
-        <div class="dropdown">
-            <button class="btn btn-link text-decoration-none p-0 d-flex align-items-center gap-2" type="button" id="userMenuDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px;">
-                    @(User.Identity?.IsAuthenticated == true ? (User.Identity.Name?.Substring(0, 1).ToUpper() ?? "U") : "A")
-                </div>
-                <div class="text-start d-none d-md-block">
-                    <div class="fw-semibold text-light small">@(User.Identity?.IsAuthenticated == true ? User.Identity.Name : "Admin User")</div>
-                    <div class="text-muted" style="font-size: 0.7rem;">Fleet Manager</div>
-                </div>
-                <i class="bi bi-chevron-down text-muted small"></i>
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userMenuDropdown">
-                <li><a class="dropdown-item" href="/Settings"><i class="bi bi-person me-2"></i>My Profile</a></li>
-                <li><a class="dropdown-item" href="/Settings"><i class="bi bi-sliders me-2"></i>Preferences</a></li>
-                <li><hr class="dropdown-divider"></li>
-                <li>
-                    @if (User.Identity?.IsAuthenticated == true)
-                    {
+        <!-- Auth / User Menu -->
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            var displayName = User.Identity.Name ?? "User";
+            var roleLabel = User.IsInRole("Admin") ? "Administrator" : "Driver";
+            <div class="dropdown">
+                <button class="btn btn-link text-decoration-none p-0 d-flex align-items-center gap-2" type="button" id="userMenuDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px;">
+                        @displayName.Substring(0, 1).ToUpper()
+                    </div>
+                    <div class="text-start d-none d-md-block">
+                        <div class="fw-semibold text-light small">@displayName</div>
+                        <div class="text-muted" style="font-size: 0.7rem;">@roleLabel</div>
+                    </div>
+                    <i class="bi bi-chevron-down text-muted small"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userMenuDropdown">
+                    <li><a class="dropdown-item" href="/Settings"><i class="bi bi-person me-2"></i>My Profile & Settings</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
                         <form method="post" action="/Account/Logout" class="d-inline">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="dropdown-item text-danger">
                                 <i class="bi bi-box-arrow-right me-2"></i>Sign Out
                             </button>
                         </form>
-                    }
-                    else
-                    {
-                        <a class="dropdown-item" href="/Account/Login"><i class="bi bi-box-arrow-in-right me-2"></i>Sign In</a>
-                    }
-                </li>
-            </ul>
-        </div>
+                    </li>
+                </ul>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex align-items-center gap-2">
+                <a href="/Account/Login" class="btn btn-outline-primary btn-sm">Sign In</a>
+                <a href="/Account/Register" class="btn btn-primary btn-sm">Sign Up</a>
+            </div>
+        }
     </div>
 </header>

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using FleetVision.Application.Interfaces;
 using FleetVision.Core.DTOs;
-using FleetVision.Infrastructure.Data;
+using FleetVision.Core.Entities;
 
 namespace FleetVision.Web.Controllers.Api;
 
@@ -9,96 +9,62 @@ namespace FleetVision.Web.Controllers.Api;
 [Route("api/alerts")]
 public class AlertsApiController : ControllerBase
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IFleetDataStore _store;
 
-    public AlertsApiController(ApplicationDbContext context)
+    public AlertsApiController(IFleetDataStore store)
     {
-        _context = context;
+        _store = store;
     }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AlertDto>>> GetAlerts([FromQuery] string? severity, [FromQuery] int? vehicleId, [FromQuery] int limit = 50)
     {
-        var query = _context.Alerts
-            .AsNoTracking()
-            .Include(a => a.Vehicle)
-            .AsQueryable();
-
-        if (vehicleId.HasValue)
-        {
-            query = query.Where(a => a.VehicleId == vehicleId.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(severity) && Enum.TryParse<Core.Enums.AlertSeverity>(severity, true, out var sev))
-        {
-            query = query.Where(a => a.Severity == sev);
-        }
-
-        var list = await query
-            .OrderByDescending(a => a.CreatedAt)
-            .Take(limit)
-            .Select(a => new AlertDto
-            {
-                Id = a.Id,
-                VehicleId = a.VehicleId,
-                VehicleNumber = a.Vehicle != null ? a.Vehicle.VehicleNumber : "",
-                VehicleName = a.Vehicle != null ? a.Vehicle.VehicleName : "",
-                AlertType = a.AlertType,
-                Severity = a.Severity,
-                Title = a.Title,
-                Description = a.Description,
-                Latitude = a.Latitude,
-                Longitude = a.Longitude,
-                CreatedAt = a.CreatedAt,
-                IsAcknowledged = a.IsAcknowledged,
-                AcknowledgedBy = a.AcknowledgedBy,
-                AcknowledgedAt = a.AcknowledgedAt
-            })
-            .ToListAsync();
-
-        return Ok(list);
+        var list = await _store.GetAlertsAsync(severity, vehicleId, unackOnly: false, limit: limit);
+        return Ok(list.Select(ToDto).ToList());
     }
 
     [HttpGet("active")]
-    public async Task<ActionResult<IEnumerable<AlertDto>>> GetActiveAlerts()
+    public async Task<ActionResult<object>> GetActiveAlerts()
     {
-        var list = await _context.Alerts
-            .AsNoTracking()
-            .Include(a => a.Vehicle)
-            .Where(a => !a.IsAcknowledged)
-            .OrderByDescending(a => a.CreatedAt)
-            .Take(30)
-            .Select(a => new AlertDto
-            {
-                Id = a.Id,
-                VehicleId = a.VehicleId,
-                VehicleNumber = a.Vehicle != null ? a.Vehicle.VehicleNumber : "",
-                VehicleName = a.Vehicle != null ? a.Vehicle.VehicleName : "",
-                AlertType = a.AlertType,
-                Severity = a.Severity,
-                Title = a.Title,
-                Description = a.Description,
-                Latitude = a.Latitude,
-                Longitude = a.Longitude,
-                CreatedAt = a.CreatedAt,
-                IsAcknowledged = a.IsAcknowledged
-            })
-            .ToListAsync();
-
-        return Ok(list);
+        var count = await _store.GetActiveAlertsCountAsync();
+        var recent = await _store.GetAlertsAsync(unackOnly: true, limit: 8);
+        return Ok(new
+        {
+            count,
+            alerts = recent.Select(ToDto).ToList()
+        });
     }
 
     [HttpPut("{id}/acknowledge")]
     public async Task<IActionResult> AcknowledgeAlert(long id)
     {
-        var alert = await _context.Alerts.FindAsync(id);
-        if (alert == null) return NotFound();
-
-        alert.IsAcknowledged = true;
-        alert.AcknowledgedBy = User.Identity?.Name ?? "Administrator";
-        alert.AcknowledgedAt = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
+        var ok = await _store.AcknowledgeAlertAsync(id, User.Identity?.Name ?? "Administrator");
+        if (!ok) return NotFound();
         return Ok(new { success = true, message = "Alert acknowledged." });
     }
+
+    [HttpPut("acknowledge-all")]
+    public async Task<IActionResult> AcknowledgeAll()
+    {
+        var count = await _store.AcknowledgeAllAlertsAsync(User.Identity?.Name ?? "Administrator");
+        return Ok(new { success = true, acknowledgedCount = count });
+    }
+
+    private static AlertDto ToDto(Alert a) => new()
+    {
+        Id = a.Id,
+        VehicleId = a.VehicleId,
+        VehicleNumber = a.Vehicle != null ? a.Vehicle.VehicleNumber : "",
+        VehicleName = a.Vehicle != null ? a.Vehicle.VehicleName : "",
+        AlertType = a.AlertType,
+        Severity = a.Severity,
+        Title = a.Title,
+        Description = a.Description,
+        Latitude = a.Latitude,
+        Longitude = a.Longitude,
+        CreatedAt = a.CreatedAt,
+        IsAcknowledged = a.IsAcknowledged,
+        AcknowledgedBy = a.AcknowledgedBy,
+        AcknowledgedAt = a.AcknowledgedAt
+    };
 }

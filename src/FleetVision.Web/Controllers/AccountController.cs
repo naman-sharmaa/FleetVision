@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using FleetVision.Application.Interfaces;
 using FleetVision.Core.Entities;
-using FleetVision.Infrastructure.Data;
+using FleetVision.Core.Enums;
 using FleetVision.Web.ViewModels;
 
 namespace FleetVision.Web.Controllers;
@@ -13,20 +13,20 @@ public class AccountController : Controller
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
-    private readonly ApplicationDbContext _context;
+    private readonly IFleetDataStore _store;
     private readonly ILogger<AccountController> _logger;
 
     public AccountController(
         SignInManager<ApplicationUser> signInManager,
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
-        ApplicationDbContext context,
+        IFleetDataStore store,
         ILogger<AccountController> logger)
     {
         _signInManager = signInManager;
         _userManager = userManager;
         _roleManager = roleManager;
-        _context = context;
+        _store = store;
         _logger = logger;
     }
 
@@ -53,7 +53,8 @@ public class AccountController : Controller
             return View(model);
         }
 
-        var user = await _userManager.FindByEmailAsync(model.Email);
+        var email = model.Email.Trim();
+        var user = await _userManager.FindByEmailAsync(email);
         if (user == null || !user.IsActive)
         {
             ModelState.AddModelError(string.Empty, "Invalid login credentials or account deactivated.");
@@ -68,7 +69,7 @@ public class AccountController : Controller
 
         if (result.Succeeded)
         {
-            _logger.LogInformation("User {Email} logged in successfully.", model.Email);
+            _logger.LogInformation("User {Email} logged in successfully.", email);
 
             if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
             {
@@ -104,7 +105,8 @@ public class AccountController : Controller
             return View(model);
         }
 
-        var existingUser = await _userManager.FindByEmailAsync(model.Email);
+        var email = model.Email.Trim();
+        var existingUser = await _userManager.FindByEmailAsync(email);
         if (existingUser != null)
         {
             ModelState.AddModelError("Email", "An account with this email address already exists.");
@@ -113,9 +115,9 @@ public class AccountController : Controller
 
         var user = new ApplicationUser
         {
-            UserName = model.Email,
-            Email = model.Email,
-            FullName = model.FullName,
+            UserName = email,
+            Email = email,
+            FullName = model.FullName.Trim(),
             EmailConfirmed = true,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
@@ -124,7 +126,6 @@ public class AccountController : Controller
         var result = await _userManager.CreateAsync(user, model.Password);
         if (result.Succeeded)
         {
-            // Assign role
             var roleName = model.Role == "Admin" ? "Admin" : "Driver";
             if (!await _roleManager.RoleExistsAsync(roleName))
             {
@@ -132,19 +133,25 @@ public class AccountController : Controller
             }
             await _userManager.AddToRoleAsync(user, roleName);
 
-            // If Driver, create driver entity record
             if (roleName == "Driver")
             {
+                string license;
+                do
+                {
+                    license = "DL" + Random.Shared.Next(10000000, 99999999);
+                }
+                while (await _store.DriverLicenseExistsAsync(license));
+
                 var driver = new Driver
                 {
                     UserId = user.Id,
-                    LicenseNumber = "DL" + new Random().Next(10000000, 99999999).ToString(),
+                    LicenseNumber = license,
                     LicenseExpiry = DateTime.UtcNow.AddYears(3),
-                    EmploymentStatus = Core.Enums.EmploymentStatus.Active,
+                    PhoneNumber = "",
+                    EmploymentStatus = EmploymentStatus.Active,
                     CreatedAt = DateTime.UtcNow
                 };
-                await _context.Drivers.AddAsync(driver);
-                await _context.SaveChangesAsync();
+                await _store.CreateDriverAsync(driver);
             }
 
             await _signInManager.SignInAsync(user, isPersistent: false);

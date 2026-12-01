@@ -1,8 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using FleetVision.Application.Interfaces;
 using FleetVision.Core.DTOs;
 using FleetVision.Core.Entities;
-using FleetVision.Infrastructure.Data;
 
 namespace FleetVision.Web.Controllers.Api;
 
@@ -10,36 +9,31 @@ namespace FleetVision.Web.Controllers.Api;
 [Route("api/geofences")]
 public class GeofencesApiController : ControllerBase
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IFleetDataStore _store;
 
-    public GeofencesApiController(ApplicationDbContext context)
+    public GeofencesApiController(IFleetDataStore store)
     {
-        _context = context;
+        _store = store;
     }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<GeofenceDto>>> GetGeofences()
     {
-        var list = await _context.Geofences
-            .AsNoTracking()
-            .OrderBy(g => g.Name)
-            .Select(g => new GeofenceDto
-            {
-                Id = g.Id,
-                Name = g.Name,
-                Description = g.Description,
-                ShapeType = g.ShapeType,
-                GeofenceType = g.GeofenceType,
-                CenterLatitude = g.CenterLatitude,
-                CenterLongitude = g.CenterLongitude,
-                Radius = g.Radius,
-                PolygonCoordinates = g.PolygonCoordinates,
-                IsActive = g.IsActive,
-                CreatedAt = g.CreatedAt
-            })
-            .ToListAsync();
-
-        return Ok(list);
+        var list = await _store.GetGeofencesAsync();
+        return Ok(list.OrderBy(g => g.Name).Select(g => new GeofenceDto
+        {
+            Id = g.Id,
+            Name = g.Name,
+            Description = g.Description,
+            ShapeType = g.ShapeType,
+            GeofenceType = g.GeofenceType,
+            CenterLatitude = g.CenterLatitude,
+            CenterLongitude = g.CenterLongitude,
+            Radius = g.Radius,
+            PolygonCoordinates = g.PolygonCoordinates,
+            IsActive = g.IsActive,
+            CreatedAt = g.CreatedAt
+        }).ToList());
     }
 
     [HttpPost]
@@ -49,7 +43,7 @@ public class GeofencesApiController : ControllerBase
 
         var geofence = new Geofence
         {
-            Name = dto.Name,
+            Name = dto.Name.Trim(),
             Description = dto.Description,
             ShapeType = dto.ShapeType,
             GeofenceType = dto.GeofenceType,
@@ -61,8 +55,7 @@ public class GeofencesApiController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
 
-        await _context.Geofences.AddAsync(geofence);
-        await _context.SaveChangesAsync();
+        await _store.CreateGeofenceAsync(geofence);
 
         dto.Id = geofence.Id;
         dto.CreatedAt = geofence.CreatedAt;
@@ -72,7 +65,7 @@ public class GeofencesApiController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateGeofence(int id, [FromBody] GeofenceDto dto)
     {
-        var geofence = await _context.Geofences.FindAsync(id);
+        var geofence = await _store.GetGeofenceByIdAsync(id);
         if (geofence == null) return NotFound();
 
         geofence.Name = dto.Name;
@@ -85,18 +78,15 @@ public class GeofencesApiController : ControllerBase
         geofence.PolygonCoordinates = dto.PolygonCoordinates;
         geofence.IsActive = dto.IsActive;
 
-        await _context.SaveChangesAsync();
+        await _store.UpdateGeofenceAsync(geofence);
         return NoContent();
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteGeofence(int id)
     {
-        var geofence = await _context.Geofences.FindAsync(id);
-        if (geofence == null) return NotFound();
-
-        _context.Geofences.Remove(geofence);
-        await _context.SaveChangesAsync();
+        var ok = await _store.DeleteGeofenceAsync(id);
+        if (!ok) return NotFound();
         return NoContent();
     }
 }

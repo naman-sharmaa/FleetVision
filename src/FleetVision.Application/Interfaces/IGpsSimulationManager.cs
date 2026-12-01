@@ -8,13 +8,15 @@ public class ActiveSimulationVehicle
     public string VehicleNumber { get; set; } = string.Empty;
     public string VehicleName { get; set; } = string.Empty;
     public bool IsRunning { get; set; }
-    public decimal SpeedMultiplier { get; set; } = 2.0m;
+    public decimal SpeedMultiplier { get; set; } = 1.0m;
     public int RouteId { get; set; }
     public string RouteName { get; set; } = string.Empty;
     public List<RoutePoint> RouteCoordinates { get; set; } = new();
     public int CurrentIndex { get; set; } = 0;
+    public double SegmentProgress { get; set; } = 0.0;
     public decimal CurrentSpeed { get; set; } = 45m;
     public decimal TargetSpeed { get; set; } = 55m;
+    public decimal MaximumSpeed { get; set; } = 90m;
     public decimal CurrentHeading { get; set; } = 0m;
     public bool LoopRoute { get; set; } = true;
     public int IdleStopRemainingTicks { get; set; } = 0;

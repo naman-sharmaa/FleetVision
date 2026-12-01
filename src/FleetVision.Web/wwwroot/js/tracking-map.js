@@ -14,6 +14,7 @@ class LiveTrackingMap {
     this.statusFilter = 'all';
     this.signalRConnection = null;
     this.vehicleData = new Map();
+    this.lastToastAt = 0;
 
     this.init();
   }
@@ -328,20 +329,14 @@ class LiveTrackingMap {
     });
 
     this.signalRConnection.on('NewAlert', (alert) => {
-      if (window.showToast) {
-        window.showToast(alert.title, alert.description, alert.severity === 4 || alert.severity === 'Critical' ? 'error' : 'warning');
+      if (window.refreshTopbarNotifications) {
+        window.refreshTopbarNotifications();
       }
-    });
-
-    this.signalRConnection.on('GeofenceEntered', (evt) => {
-      if (window.showToast) {
-        window.showToast(`Geofence Entered: ${evt.vehicleNumber}`, `Entered ${evt.geofenceName}`, 'info');
-      }
-    });
-
-    this.signalRConnection.on('GeofenceExited', (evt) => {
-      if (window.showToast) {
-        window.showToast(`Geofence Exited: ${evt.vehicleNumber}`, `Left ${evt.geofenceName}`, 'warning');
+      const isHighOrCritical = alert.severity === 3 || alert.severity === 4 || alert.severity === 'High' || alert.severity === 'Critical';
+      const now = Date.now();
+      if (isHighOrCritical && window.showToast && (now - this.lastToastAt) > 25000) {
+        this.lastToastAt = now;
+        window.showToast(alert.title, alert.description, (alert.severity === 4 || alert.severity === 'Critical') ? 'error' : 'warning');
       }
     });
 

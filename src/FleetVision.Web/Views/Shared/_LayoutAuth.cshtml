@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - FleetVision Command Portal</title>
-    
+
     <!-- Bootstrap 5 CSS -->
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <!-- Bootstrap Icons -->
@@ -13,13 +13,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body class="auth-wrapper">
-    <!-- 3D Car Animated Background Canvas Container -->
-    <div class="car-3d-bg-container">
-        <canvas id="authCarCanvas" class="car-3d-canvas"></canvas>
-        <div class="car-3d-overlay"></div>
-    </div>
-
+<body class="auth-wrapper" style="background: radial-gradient(circle at top right, rgba(59, 130, 246, 0.18), transparent 45%), radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.12), transparent 45%), #0b1120;">
     <!-- Main Auth Card Container -->
     <div class="container position-relative" style="z-index: 10;">
         <div class="row justify-content-center">
@@ -35,20 +29,6 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/sweetalert2/sweetalert2.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    <script src="~/js/car3d-player.js" asp-append-version="true"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            if (document.getElementById('authCarCanvas')) {
-                new Car3DPlayer('authCarCanvas', {
-                    totalFrames: 300,
-                    framePrefix: '/images/3d-car-sequence/ezgif-frame-',
-                    fps: 30,
-                    autoRotate: true,
-                    interactive: true
-                });
-            }
-        });
-    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -1,18 +1,17 @@
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using FleetVision.Application.Interfaces;
 using FleetVision.Core.Enums;
-using FleetVision.Infrastructure.Data;
 
 namespace FleetVision.Web.Controllers;
 
 public class AnalyticsController : Controller
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IFleetDataStore _store;
 
-    public AnalyticsController(ApplicationDbContext context)
+    public AnalyticsController(IFleetDataStore store)
     {
-        _context = context;
+        _store = store;
     }
 
     public async Task<IActionResult> Index()
@@ -20,13 +19,13 @@ public class AnalyticsController : Controller
         ViewData["Title"] = "Executive Fleet Analytics";
         ViewData["Subtitle"] = "Operational intelligence, fuel economics, driver performance, and fleet metrics";
 
-        var vehicles = await _context.Vehicles.AsNoTracking().Where(v => !v.IsDeleted).ToListAsync();
-        var trips = await _context.Trips.AsNoTracking().Include(t => t.Vehicle).Include(t => t.Driver)!.ThenInclude(d => d!.User).ToListAsync();
-        var alerts = await _context.Alerts.AsNoTracking().ToListAsync();
+        var vehicles = await _store.GetVehiclesAsync();
+        var trips = await _store.GetTripsAsync(limit: 500);
+        var alerts = await _store.GetAlertsAsync(limit: 500);
 
         var totalDistance = trips.Sum(t => t.TotalDistance);
         var totalFuel = trips.Sum(t => t.FuelConsumed);
-        var estimatedFuelCost = totalFuel * 90.5m; // ₹90.50/L average diesel rate in India
+        var estimatedFuelCost = totalFuel * 90.5m;
         var overspeedCount = alerts.Count(a => a.AlertType == AlertType.Overspeeding);
 
         ViewBag.TotalVehicles = vehicles.Count;
@@ -38,7 +37,6 @@ public class AnalyticsController : Controller
         ViewBag.Vehicles = vehicles;
         ViewBag.Trips = trips;
 
-        // Alerts breakdown by type
         var alertStats = alerts.GroupBy(a => a.AlertType)
             .Select(g => new { Type = g.Key.ToString(), Count = g.Count() })
             .ToList();
@@ -50,12 +48,7 @@ public class AnalyticsController : Controller
     [HttpGet]
     public async Task<IActionResult> ExportCsv()
     {
-        var trips = await _context.Trips
-            .AsNoTracking()
-            .Include(t => t.Vehicle)
-            .Include(t => t.Driver)!.ThenInclude(d => d!.User)
-            .OrderByDescending(t => t.StartedAt)
-            .ToListAsync();
+        var trips = await _store.GetTripsAsync(limit: 1000);
 
         var csv = new StringBuilder();
         csv.AppendLine("TripId,VehicleNumber,DriverName,StartedAt,EndedAt,DistanceKm,AverageSpeedKmH,MaxSpeedKmH,FuelConsumedL,Status");

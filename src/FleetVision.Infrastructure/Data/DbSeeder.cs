@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using FleetVision.Application.Interfaces;
 using FleetVision.Core.Entities;
 using FleetVision.Core.Enums;
 using System.Text.Json;
@@ -13,14 +13,18 @@ public static class DbSeeder
     public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
         using var scope = serviceProvider.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var store = scope.ServiceProvider.GetRequiredService<IFleetDataStore>();
+        var efContext = scope.ServiceProvider.GetService<ApplicationDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbSeeder");
 
         try
         {
-            await context.Database.EnsureCreatedAsync();
+            if (efContext != null)
+            {
+                await efContext.Database.EnsureCreatedAsync();
+            }
 
             // 1. Seed Roles
             string[] roles = { "Admin", "Driver" };
@@ -57,7 +61,7 @@ public static class DbSeeder
             }
 
             // 3. Seed Saved Routes (Real Indian Highway & City Routes)
-            if (!await context.SavedRoutes.AnyAsync())
+            if (!await store.AnySavedRoutesAsync())
             {
                 var routes = new List<SavedRoute>
                 {
@@ -158,15 +162,14 @@ public static class DbSeeder
                     }
                 };
 
-                await context.SavedRoutes.AddRangeAsync(routes);
-                await context.SaveChangesAsync();
+                await store.SeedSavedRoutesAsync(routes);
                 logger.LogInformation("Seeded {Count} saved routes", routes.Count);
             }
 
-            var savedRoutes = await context.SavedRoutes.ToListAsync();
+            var savedRoutes = await store.GetSavedRoutesAsync();
 
             // 4. Seed Vehicles (10 Realistic Vehicles)
-            if (!await context.Vehicles.AnyAsync())
+            if (!await store.AnyVehiclesAsync())
             {
                 var vehicles = new List<Vehicle>
                 {
@@ -392,15 +395,14 @@ public static class DbSeeder
                     }
                 };
 
-                await context.Vehicles.AddRangeAsync(vehicles);
-                await context.SaveChangesAsync();
+                await store.SeedVehiclesAsync(vehicles);
                 logger.LogInformation("Seeded 10 vehicles");
             }
 
-            var vehiclesList = await context.Vehicles.ToListAsync();
+            var vehiclesList = await store.GetVehiclesAsync();
 
             // 5. Seed Drivers and Accounts (5 Drivers)
-            if (!await context.Drivers.AnyAsync())
+            if (!await store.AnyDriversAsync())
             {
                 var driverDefs = new[]
                 {
@@ -411,6 +413,7 @@ public static class DbSeeder
                     (Email: "driver5@fleetvision.com", Name: "Vikramjit Singh", License: "CH0120230007890", Phone: "+91 97777 66666", VehicleIdx: 4)
                 };
 
+                var seededDrivers = new List<Driver>();
                 foreach (var d in driverDefs)
                 {
                     var user = await userManager.FindByEmailAsync(d.Email);
@@ -431,7 +434,7 @@ public static class DbSeeder
                         {
                             await userManager.AddToRoleAsync(user, "Driver");
 
-                            var driver = new Driver
+                            seededDrivers.Add(new Driver
                             {
                                 UserId = user.Id,
                                 LicenseNumber = d.License,
@@ -440,47 +443,55 @@ public static class DbSeeder
                                 EmploymentStatus = EmploymentStatus.Active,
                                 AssignedVehicleId = vehiclesList.Count > d.VehicleIdx ? vehiclesList[d.VehicleIdx].Id : null,
                                 CreatedAt = DateTime.UtcNow
-                            };
-                            await context.Drivers.AddAsync(driver);
+                            });
                         }
                     }
                 }
-                await context.SaveChangesAsync();
+                await store.SeedDriversAsync(seededDrivers);
                 logger.LogInformation("Seeded 5 driver accounts and profiles");
             }
 
-            var driversList = await context.Drivers.ToListAsync();
+            var driversList = await store.GetDriversAsync();
 
-            // 6. Seed Simulator Configurations (1 per vehicle)
-            if (!await context.SimulatorConfigurations.AnyAsync() && savedRoutes.Any())
+            // 6. Seed Simulator Configurations (1 per vehicle; only 3 active by default for realistic traffic)
+            if (!await store.AnySimulatorConfigsAsync() && savedRoutes.Any())
             {
+                var activeByDefault = new HashSet<string> { "PB10AB1234", "DL01GH3456", "KA05KL1234" };
                 var configs = new List<SimulatorConfiguration>();
                 for (int i = 0; i < vehiclesList.Count; i++)
                 {
                     var vehicle = vehiclesList[i];
-                    var route = savedRoutes[i % savedRoutes.Count];
+                    // Match vehicles to distinct regional routes
+                    int routeIdx = vehicle.VehicleNumber switch
+                    {
+                        "PB10AB1234" or "PB08CD5678" => 0,
+                        "HR26EF9012" or "CH01IJ7890" or "GJ01ST7890" => 1,
+                        "MH12MN5678" => 2,
+                        "DL01GH3456" or "RJ14OP9012" => 3,
+                        _ => 4
+                    };
+                    var route = savedRoutes[routeIdx % savedRoutes.Count];
 
                     configs.Add(new SimulatorConfiguration
                     {
                         VehicleId = vehicle.Id,
                         IsEnabled = true,
-                        IsRunning = vehicle.Status == VehicleStatus.Moving, // Moving vehicles active by default
+                        IsRunning = activeByDefault.Contains(vehicle.VehicleNumber),
                         RouteId = route.Id,
-                        SimulationSpeedMultiplier = 2.0m,
-                        UpdateIntervalSeconds = 1.0m,
+                        SimulationSpeedMultiplier = 1.0m,
+                        UpdateIntervalSeconds = 2.0m,
                         LoopRoute = true,
-                        CurrentCoordinateIndex = (i * 2) % 10,
+                        CurrentCoordinateIndex = (i * 2) % 5,
                         CreatedAt = DateTime.UtcNow
                     });
                 }
 
-                await context.SimulatorConfigurations.AddRangeAsync(configs);
-                await context.SaveChangesAsync();
+                await store.SeedSimulatorConfigsAsync(configs);
                 logger.LogInformation("Seeded 10 simulator configurations");
             }
 
             // 7. Seed Geofences
-            if (!await context.Geofences.AnyAsync())
+            if (!await store.AnyGeofencesAsync())
             {
                 var geofences = new List<Geofence>
                 {
@@ -541,13 +552,12 @@ public static class DbSeeder
                     }
                 };
 
-                await context.Geofences.AddRangeAsync(geofences);
-                await context.SaveChangesAsync();
+                await store.SeedGeofencesAsync(geofences);
                 logger.LogInformation("Seeded 4 geofences");
             }
 
             // 8. Seed Sample Historical Telemetry & Trips
-            if (!await context.Trips.AnyAsync() && vehiclesList.Any())
+            if (!await store.AnyTripsAsync() && vehiclesList.Any())
             {
                 var v1 = vehiclesList[0];
                 var driver1 = driversList.FirstOrDefault();
@@ -568,8 +578,7 @@ public static class DbSeeder
                     TripStatus = TripStatus.Completed,
                     FuelConsumed = 6.8m
                 };
-                await context.Trips.AddAsync(trip1);
-                await context.SaveChangesAsync();
+                await store.CreateTripAsync(trip1);
 
                 // Telemetry history for route playback
                 var telemetryPoints = new List<VehicleLocation>();
@@ -611,13 +620,12 @@ public static class DbSeeder
                     timeCursor = timeCursor.AddMinutes(8);
                 }
 
-                await context.VehicleLocations.AddRangeAsync(telemetryPoints);
-                await context.SaveChangesAsync();
+                await store.SeedVehicleLocationsAsync(telemetryPoints);
                 logger.LogInformation("Seeded sample trip and {Count} telemetry points", telemetryPoints.Count);
             }
 
             // 9. Seed Alerts
-            if (!await context.Alerts.AnyAsync() && vehiclesList.Count > 1)
+            if (!await store.AnyAlertsAsync() && vehiclesList.Count > 1)
             {
                 var alerts = new List<Alert>
                 {
@@ -661,13 +669,12 @@ public static class DbSeeder
                     }
                 };
 
-                await context.Alerts.AddRangeAsync(alerts);
-                await context.SaveChangesAsync();
+                await store.SeedAlertsAsync(alerts);
                 logger.LogInformation("Seeded 3 initial alerts");
             }
 
             // 10. Seed Maintenance Records
-            if (!await context.MaintenanceRecords.AnyAsync() && vehiclesList.Any())
+            if (!await store.AnyMaintenanceRecordsAsync() && vehiclesList.Any())
             {
                 var maintenance = new List<MaintenanceRecord>
                 {
@@ -706,8 +713,7 @@ public static class DbSeeder
                     }
                 };
 
-                await context.MaintenanceRecords.AddRangeAsync(maintenance);
-                await context.SaveChangesAsync();
+                await store.SeedMaintenanceRecordsAsync(maintenance);
                 logger.LogInformation("Seeded 3 maintenance records");
             }
         }

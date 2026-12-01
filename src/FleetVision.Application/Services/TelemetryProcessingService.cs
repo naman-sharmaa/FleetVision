@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using FleetVision.Application.Hubs;
@@ -20,8 +19,14 @@ public class TelemetryProcessingService : ITelemetryProcessingService
 
     // In-memory state tracking to prevent duplicate spam alerts
     private static readonly ConcurrentDictionary<(int VehicleId, int GeofenceId), bool> _geofenceInsideStates = new();
+    private static readonly ConcurrentDictionary<(int VehicleId, int GeofenceId), DateTime> _lastGeofenceAlertTimes = new();
     private static readonly ConcurrentDictionary<int, DateTime> _lastOverspeedAlertTimes = new();
     private static readonly ConcurrentDictionary<int, (decimal Lat, decimal Lng)> _lastKnownPositions = new();
+    private static readonly ConcurrentDictionary<int, DateTime> _lastSavedLocationTimes = new();
+
+    private static readonly TimeSpan GeofenceAlertCooldown = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan OverspeedAlertCooldown = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan LocationPersistInterval = TimeSpan.FromSeconds(20);
 
     public TelemetryProcessingService(
         IServiceScopeFactory scopeFactory,
@@ -35,7 +40,6 @@ public class TelemetryProcessingService : ITelemetryProcessingService
 
     public async Task<VehicleTelemetryDto?> ProcessTelemetryAsync(IngestTelemetryDto telemetry, CancellationToken cancellationToken = default)
     {
-        // 1. Validate Telemetry
         if (telemetry.Latitude < -90m || telemetry.Latitude > 90m ||
             telemetry.Longitude < -180m || telemetry.Longitude > 180m ||
             telemetry.Speed < 0m)
@@ -46,14 +50,9 @@ public class TelemetryProcessingService : ITelemetryProcessingService
         }
 
         using var scope = _scopeFactory.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        var store = scope.ServiceProvider.GetRequiredService<IFleetDataStore>();
 
-        // 2. Find Vehicle
-        var vehicle = await context.Vehicles
-            .Include(v => v.AssignedDrivers)
-                .ThenInclude(d => d.User)
-            .FirstOrDefaultAsync(v => v.VehicleNumber == telemetry.VehicleNumber && !v.IsDeleted, cancellationToken);
-
+        var vehicle = await store.GetVehicleByNumberAsync(telemetry.VehicleNumber, cancellationToken);
         if (vehicle == null)
         {
             _logger.LogWarning("Telemetry received for unknown vehicle: {VehicleNumber}", telemetry.VehicleNumber);
@@ -61,9 +60,6 @@ public class TelemetryProcessingService : ITelemetryProcessingService
         }
 
         var recordedAt = telemetry.Timestamp ?? DateTime.UtcNow;
-
-        // 3. Update Vehicle Entity State
-        var previousSpeed = vehicle.LastKnownSpeed ?? 0m;
         var previousStatus = vehicle.Status;
 
         vehicle.LastLatitude = telemetry.Latitude;
@@ -76,154 +72,92 @@ public class TelemetryProcessingService : ITelemetryProcessingService
                         telemetry.IgnitionOn ? VehicleStatus.Idle : VehicleStatus.Offline;
         vehicle.Status = newStatus;
 
-        // Fuel consumption estimate (approx. 0.08L per km of travel)
+        decimal stepDistKm = 0m;
         if (_lastKnownPositions.TryGetValue(vehicle.Id, out var lastPos))
         {
-            var distKm = (decimal)CalculateHaversineDistance((double)lastPos.Lat, (double)lastPos.Lng, (double)telemetry.Latitude, (double)telemetry.Longitude);
-            if (distKm > 0.005m && distKm < 2.0m) // discard unrealistic jumps
+            stepDistKm = (decimal)CalculateHaversineDistance((double)lastPos.Lat, (double)lastPos.Lng, (double)telemetry.Latitude, (double)telemetry.Longitude);
+            if (stepDistKm > 0.005m && stepDistKm < 2.0m)
             {
-                var fuelUsed = distKm * 0.08m;
-                vehicle.CurrentFuelLevel = Math.Max(0m, vehicle.CurrentFuelLevel - fuelUsed);
+                vehicle.CurrentFuelLevel = Math.Max(0m, vehicle.CurrentFuelLevel - (stepDistKm * 0.08m));
             }
         }
         _lastKnownPositions[vehicle.Id] = (telemetry.Latitude, telemetry.Longitude);
 
-        // 4. Record Location History
-        var locationRecord = new VehicleLocation
+        await store.UpdateVehicleTelemetryAsync(vehicle, cancellationToken);
+
+        // Persist breadcrumb only when vehicle moved meaningfully or interval elapsed
+        var shouldPersistLocation = !_lastSavedLocationTimes.TryGetValue(vehicle.Id, out var lastSaved)
+                                    || (recordedAt - lastSaved) >= LocationPersistInterval
+                                    || stepDistKm >= 0.05m;
+
+        if (shouldPersistLocation)
         {
-            VehicleId = vehicle.Id,
-            Latitude = telemetry.Latitude,
-            Longitude = telemetry.Longitude,
-            Speed = telemetry.Speed,
-            Heading = telemetry.Heading,
-            Altitude = telemetry.Altitude,
-            Accuracy = telemetry.Accuracy,
-            Source = string.IsNullOrEmpty(telemetry.DeviceId) ? "Simulator" : "Device",
-            IgnitionOn = telemetry.IgnitionOn,
-            RecordedAt = recordedAt
-        };
-        await context.VehicleLocations.AddAsync(locationRecord, cancellationToken);
+            _lastSavedLocationTimes[vehicle.Id] = recordedAt;
+            var locationRecord = new VehicleLocation
+            {
+                VehicleId = vehicle.Id,
+                Latitude = telemetry.Latitude,
+                Longitude = telemetry.Longitude,
+                Speed = telemetry.Speed,
+                Heading = telemetry.Heading,
+                Altitude = telemetry.Altitude,
+                Accuracy = telemetry.Accuracy,
+                Source = string.IsNullOrEmpty(telemetry.DeviceId) ? "Simulator" : "Device",
+                IgnitionOn = telemetry.IgnitionOn,
+                RecordedAt = recordedAt
+            };
+            await store.AddVehicleLocationAsync(locationRecord, cancellationToken);
+        }
 
-        // 5. Evaluate Geofences
-        var activeGeofences = await context.Geofences
-            .AsNoTracking()
-            .Where(g => g.IsActive)
-            .ToListAsync(cancellationToken);
-
+        // Evaluate Geofences with baseline state initialization + cooldown + deduplication
+        var activeGeofences = await store.GetGeofencesAsync(activeOnly: true, cancellationToken);
         foreach (var geofence in activeGeofences)
         {
             bool isInside = CheckIfInsideGeofence(geofence, (double)telemetry.Latitude, (double)telemetry.Longitude);
             var stateKey = (vehicle.Id, geofence.Id);
-            bool wasInside = _geofenceInsideStates.TryGetValue(stateKey, out var val) && val;
+
+            // First observation establishes baseline state without triggering false startup alerts
+            if (!_geofenceInsideStates.TryGetValue(stateKey, out var wasInside))
+            {
+                _geofenceInsideStates[stateKey] = isInside;
+                continue;
+            }
 
             if (!wasInside && isInside)
             {
-                // Entered Geofence
                 _geofenceInsideStates[stateKey] = true;
-                _logger.LogInformation("Vehicle {VehicleNumber} entered geofence {GeofenceName}", vehicle.VehicleNumber, geofence.Name);
 
-                var alertSeverity = geofence.GeofenceType == GeofenceType.RestrictedZone ? AlertSeverity.High : AlertSeverity.Medium;
-                var alert = new Alert
+                // Entering a PermittedZone is normal operations — only RestrictedZone entry raises an alert
+                if (geofence.GeofenceType == GeofenceType.RestrictedZone)
                 {
-                    VehicleId = vehicle.Id,
-                    AlertType = AlertType.GeofenceEntry,
-                    Severity = alertSeverity,
-                    Title = $"Geofence Entry: {geofence.Name}",
-                    Description = $"Vehicle entered {geofence.GeofenceType} '{geofence.Name}' at {telemetry.Speed:F1} km/h.",
-                    Latitude = telemetry.Latitude,
-                    Longitude = telemetry.Longitude,
-                    CreatedAt = recordedAt
-                };
-                await context.Alerts.AddAsync(alert, cancellationToken);
-
-                // Broadcast Geofence & Alert SignalR events
-                await _hubContext.Clients.All.SendAsync("GeofenceEntered", new
-                {
-                    vehicleId = vehicle.Id,
-                    vehicleNumber = vehicle.VehicleNumber,
-                    geofenceId = geofence.Id,
-                    geofenceName = geofence.Name,
-                    latitude = telemetry.Latitude,
-                    longitude = telemetry.Longitude,
-                    timestamp = recordedAt
-                }, cancellationToken);
-
-                await _hubContext.Clients.All.SendAsync("NewAlert", new AlertDto
-                {
-                    Id = alert.Id,
-                    VehicleId = vehicle.Id,
-                    VehicleNumber = vehicle.VehicleNumber,
-                    VehicleName = vehicle.VehicleName,
-                    AlertType = alert.AlertType,
-                    Severity = alert.Severity,
-                    Title = alert.Title,
-                    Description = alert.Description,
-                    Latitude = alert.Latitude,
-                    Longitude = alert.Longitude,
-                    CreatedAt = alert.CreatedAt
-                }, cancellationToken);
+                    await TryCreateGeofenceAlertAsync(store, vehicle, geofence, AlertType.GeofenceEntry, AlertSeverity.High,
+                        $"Restricted Zone Entry: {geofence.Name}",
+                        $"Vehicle {vehicle.VehicleNumber} entered restricted zone '{geofence.Name}' at {telemetry.Speed:F1} km/h.",
+                        telemetry, recordedAt, cancellationToken);
+                }
             }
             else if (wasInside && !isInside)
             {
-                // Exited Geofence
                 _geofenceInsideStates[stateKey] = false;
-                _logger.LogInformation("Vehicle {VehicleNumber} exited geofence {GeofenceName}", vehicle.VehicleNumber, geofence.Name);
 
-                var alertSeverity = geofence.GeofenceType == GeofenceType.PermittedZone ? AlertSeverity.Critical : AlertSeverity.Low;
-                var alert = new Alert
+                // Leaving a PermittedZone raises an alert; leaving a RestrictedZone is normal recovery
+                if (geofence.GeofenceType == GeofenceType.PermittedZone)
                 {
-                    VehicleId = vehicle.Id,
-                    AlertType = AlertType.GeofenceExit,
-                    Severity = alertSeverity,
-                    Title = $"Geofence Exit: {geofence.Name}",
-                    Description = $"Vehicle left {geofence.GeofenceType} '{geofence.Name}'.",
-                    Latitude = telemetry.Latitude,
-                    Longitude = telemetry.Longitude,
-                    CreatedAt = recordedAt
-                };
-                await context.Alerts.AddAsync(alert, cancellationToken);
-
-                await _hubContext.Clients.All.SendAsync("GeofenceExited", new
-                {
-                    vehicleId = vehicle.Id,
-                    vehicleNumber = vehicle.VehicleNumber,
-                    geofenceId = geofence.Id,
-                    geofenceName = geofence.Name,
-                    latitude = telemetry.Latitude,
-                    longitude = telemetry.Longitude,
-                    timestamp = recordedAt
-                }, cancellationToken);
-
-                await _hubContext.Clients.All.SendAsync("NewAlert", new AlertDto
-                {
-                    Id = alert.Id,
-                    VehicleId = vehicle.Id,
-                    VehicleNumber = vehicle.VehicleNumber,
-                    VehicleName = vehicle.VehicleName,
-                    AlertType = alert.AlertType,
-                    Severity = alert.Severity,
-                    Title = alert.Title,
-                    Description = alert.Description,
-                    Latitude = alert.Latitude,
-                    Longitude = alert.Longitude,
-                    CreatedAt = alert.CreatedAt
-                }, cancellationToken);
+                    await TryCreateGeofenceAlertAsync(store, vehicle, geofence, AlertType.GeofenceExit, AlertSeverity.Medium,
+                        $"Hub Departure: {geofence.Name}",
+                        $"Vehicle {vehicle.VehicleNumber} exited permitted zone '{geofence.Name}'.",
+                        telemetry, recordedAt, cancellationToken);
+                }
             }
         }
 
-        // 6. Overspeeding Detection
+        // Overspeeding Detection with 10-minute cooldown & unacknowledged deduplication
         if (telemetry.Speed > vehicle.MaximumSpeed && vehicle.MaximumSpeed > 0)
         {
-            var shouldTriggerOverspeed = true;
-            if (_lastOverspeedAlertTimes.TryGetValue(vehicle.Id, out var lastAlertTime))
-            {
-                if ((recordedAt - lastAlertTime).TotalMinutes < 2)
-                {
-                    shouldTriggerOverspeed = false;
-                }
-            }
+            var canTrigger = !_lastOverspeedAlertTimes.TryGetValue(vehicle.Id, out var lastAlertTime)
+                             || (recordedAt - lastAlertTime) >= OverspeedAlertCooldown;
 
-            if (shouldTriggerOverspeed)
+            if (canTrigger && !await store.HasUnacknowledgedAlertAsync(vehicle.Id, AlertType.Overspeeding, null, cancellationToken))
             {
                 _lastOverspeedAlertTimes[vehicle.Id] = recordedAt;
                 var alert = new Alert
@@ -237,32 +171,15 @@ public class TelemetryProcessingService : ITelemetryProcessingService
                     Longitude = telemetry.Longitude,
                     CreatedAt = recordedAt
                 };
-                await context.Alerts.AddAsync(alert, cancellationToken);
-
-                await _hubContext.Clients.All.SendAsync("NewAlert", new AlertDto
-                {
-                    Id = alert.Id,
-                    VehicleId = vehicle.Id,
-                    VehicleNumber = vehicle.VehicleNumber,
-                    VehicleName = vehicle.VehicleName,
-                    AlertType = alert.AlertType,
-                    Severity = alert.Severity,
-                    Title = alert.Title,
-                    Description = alert.Description,
-                    Latitude = alert.Latitude,
-                    Longitude = alert.Longitude,
-                    CreatedAt = alert.CreatedAt
-                }, cancellationToken);
+                await store.CreateAlertAsync(alert, cancellationToken);
+                await BroadcastAlertAsync(alert, vehicle, cancellationToken);
             }
         }
 
-        // 7. Manage Active Trip Lifecycle
-        var activeTrip = await context.Trips
-            .FirstOrDefaultAsync(t => t.VehicleId == vehicle.Id && t.TripStatus == TripStatus.InProgress, cancellationToken);
-
+        // Manage Active Trip Lifecycle
+        var activeTrip = await store.GetActiveTripForVehicleAsync(vehicle.Id, cancellationToken);
         if (telemetry.Speed > 5.0m && activeTrip == null)
         {
-            // Start Trip
             var assignedDriver = vehicle.AssignedDrivers.FirstOrDefault();
             activeTrip = new Trip
             {
@@ -277,7 +194,7 @@ public class TelemetryProcessingService : ITelemetryProcessingService
                 TripStatus = TripStatus.InProgress,
                 FuelConsumed = 0m
             };
-            await context.Trips.AddAsync(activeTrip, cancellationToken);
+            await store.CreateTripAsync(activeTrip, cancellationToken);
 
             await _hubContext.Clients.All.SendAsync("TripStarted", new
             {
@@ -291,33 +208,31 @@ public class TelemetryProcessingService : ITelemetryProcessingService
         }
         else if (activeTrip != null)
         {
-            // Accumulate distance
-            var stepDist = (decimal)CalculateHaversineDistance(
+            var tripStepDist = (decimal)CalculateHaversineDistance(
                 (double)(activeTrip.EndLatitude ?? activeTrip.StartLatitude),
                 (double)(activeTrip.EndLongitude ?? activeTrip.StartLongitude),
                 (double)telemetry.Latitude,
                 (double)telemetry.Longitude);
 
-            if (stepDist > 0.005m && stepDist < 2.0m)
+            if (tripStepDist > 0.005m && tripStepDist < 2.0m)
             {
-                activeTrip.TotalDistance += stepDist;
-                activeTrip.FuelConsumed += stepDist * 0.08m;
+                activeTrip.TotalDistance += tripStepDist;
+                activeTrip.FuelConsumed += tripStepDist * 0.08m;
             }
 
             activeTrip.EndLatitude = telemetry.Latitude;
             activeTrip.EndLongitude = telemetry.Longitude;
             activeTrip.MaximumSpeed = Math.Max(activeTrip.MaximumSpeed, telemetry.Speed);
-            
+
             var durationHours = (decimal)(recordedAt - activeTrip.StartedAt).TotalHours;
             if (durationHours > 0.01m)
             {
                 activeTrip.AverageSpeed = Math.Round(activeTrip.TotalDistance / durationHours, 1);
             }
+
+            await store.UpdateTripAsync(activeTrip, cancellationToken);
         }
 
-        await context.SaveChangesAsync(cancellationToken);
-
-        // 8. Construct Telemetry DTO
         var assignedDriverName = vehicle.AssignedDrivers.FirstOrDefault()?.User?.FullName ?? "Unassigned";
         var telemetryDto = new VehicleTelemetryDto
         {
@@ -339,7 +254,6 @@ public class TelemetryProcessingService : ITelemetryProcessingService
             Timestamp = recordedAt
         };
 
-        // 9. Real-Time SignalR Broadcasts
         await _hubContext.Clients.All.SendAsync("VehicleLocationUpdated", telemetryDto, cancellationToken);
         await _hubContext.Clients.Group($"Vehicle_{vehicle.Id}").SendAsync("VehicleLocationUpdated", telemetryDto, cancellationToken);
 
@@ -361,13 +275,14 @@ public class TelemetryProcessingService : ITelemetryProcessingService
     public async Task<FleetStatsDto> GetFleetStatsAsync(CancellationToken cancellationToken = default)
     {
         using var scope = _scopeFactory.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        var store = scope.ServiceProvider.GetRequiredService<IFleetDataStore>();
 
-        var vehicles = await context.Vehicles.AsNoTracking().Where(v => !v.IsDeleted).ToListAsync(cancellationToken);
-        var activeAlertsCount = await context.Alerts.AsNoTracking().CountAsync(a => !a.IsAcknowledged, cancellationToken);
-        
+        var vehicles = await store.GetVehiclesAsync(includeDeleted: false, cancellationToken);
+        var activeAlertsCount = await store.GetActiveAlertsCountAsync(cancellationToken);
+
         var today = DateTime.UtcNow.Date;
-        var tripsToday = await context.Trips.AsNoTracking().Where(t => t.StartedAt >= today).ToListAsync(cancellationToken);
+        var allTrips = await store.GetTripsAsync(limit: 200, ct: cancellationToken);
+        var tripsToday = allTrips.Where(t => t.StartedAt >= today).ToList();
 
         var totalDist = tripsToday.Sum(t => t.TotalDistance);
         var totalFuel = tripsToday.Sum(t => t.FuelConsumed);
@@ -384,6 +299,66 @@ public class TelemetryProcessingService : ITelemetryProcessingService
             AverageSpeedKmH = Math.Round(avgSpeed, 1),
             TotalFuelConsumedLiters = Math.Round(totalFuel, 1)
         };
+    }
+
+    private async Task TryCreateGeofenceAlertAsync(
+        IFleetDataStore store,
+        Vehicle vehicle,
+        Geofence geofence,
+        AlertType alertType,
+        AlertSeverity severity,
+        string title,
+        string description,
+        IngestTelemetryDto telemetry,
+        DateTime recordedAt,
+        CancellationToken cancellationToken)
+    {
+        var key = (vehicle.Id, geofence.Id);
+        if (_lastGeofenceAlertTimes.TryGetValue(key, out var lastTime) &&
+            (recordedAt - lastTime) < GeofenceAlertCooldown)
+        {
+            return;
+        }
+
+        if (await store.HasUnacknowledgedAlertAsync(vehicle.Id, alertType, title, cancellationToken))
+        {
+            return;
+        }
+
+        _lastGeofenceAlertTimes[key] = recordedAt;
+        _logger.LogInformation("Geofence alert triggered: {Title} ({Vehicle})", title, vehicle.VehicleNumber);
+
+        var alert = new Alert
+        {
+            VehicleId = vehicle.Id,
+            AlertType = alertType,
+            Severity = severity,
+            Title = title,
+            Description = description,
+            Latitude = telemetry.Latitude,
+            Longitude = telemetry.Longitude,
+            CreatedAt = recordedAt
+        };
+        await store.CreateAlertAsync(alert, cancellationToken);
+        await BroadcastAlertAsync(alert, vehicle, cancellationToken);
+    }
+
+    private async Task BroadcastAlertAsync(Alert alert, Vehicle vehicle, CancellationToken cancellationToken)
+    {
+        await _hubContext.Clients.All.SendAsync("NewAlert", new AlertDto
+        {
+            Id = alert.Id,
+            VehicleId = vehicle.Id,
+            VehicleNumber = vehicle.VehicleNumber,
+            VehicleName = vehicle.VehicleName,
+            AlertType = alert.AlertType,
+            Severity = alert.Severity,
+            Title = alert.Title,
+            Description = alert.Description,
+            Latitude = alert.Latitude,
+            Longitude = alert.Longitude,
+            CreatedAt = alert.CreatedAt
+        }, cancellationToken);
     }
 
     private static bool CheckIfInsideGeofence(Geofence geofence, double lat, double lon)
@@ -431,7 +406,7 @@ public class TelemetryProcessingService : ITelemetryProcessingService
 
     private static double CalculateHaversineDistance(double lat1, double lon1, double lat2, double lon2)
     {
-        const double R = 6371.0; // km
+        const double R = 6371.0;
         var dLat = (lat2 - lat1) * Math.PI / 180.0;
         var dLon = (lon2 - lon1) * Math.PI / 180.0;
         var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +

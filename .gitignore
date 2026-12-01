@@ -15,3 +15,5 @@ Thumbs.db
 *.db-shm
 *.db-wal
 appsettings.Development.local.json
+logs/
+src/FleetVision.Web/logs/

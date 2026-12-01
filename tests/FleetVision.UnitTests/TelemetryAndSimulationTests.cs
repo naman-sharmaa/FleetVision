@@ -62,7 +62,7 @@ public class TelemetryAndSimulationTests
 
         var scopeMock = new Mock<IServiceScope>();
         var serviceProviderMock = new Mock<IServiceProvider>();
-        serviceProviderMock.Setup(sp => sp.GetService(typeof(IApplicationDbContext))).Returns(context);
+        serviceProviderMock.Setup(sp => sp.GetService(typeof(IFleetDataStore))).Returns(new EfFleetDataStore(context));
         scopeMock.Setup(s => s.ServiceProvider).Returns(serviceProviderMock.Object);
 
         var scopeFactoryMock = new Mock<IServiceScopeFactory>();
@@ -118,7 +118,7 @@ public class TelemetryAndSimulationTests
 
         var scopeMock = new Mock<IServiceScope>();
         var serviceProviderMock = new Mock<IServiceProvider>();
-        serviceProviderMock.Setup(sp => sp.GetService(typeof(IApplicationDbContext))).Returns(context);
+        serviceProviderMock.Setup(sp => sp.GetService(typeof(IFleetDataStore))).Returns(new EfFleetDataStore(context));
         scopeMock.Setup(s => s.ServiceProvider).Returns(serviceProviderMock.Object);
 
         var scopeFactoryMock = new Mock<IServiceScopeFactory>();
@@ -186,7 +186,7 @@ public class TelemetryAndSimulationTests
 
         var scopeMock = new Mock<IServiceScope>();
         var serviceProviderMock = new Mock<IServiceProvider>();
-        serviceProviderMock.Setup(sp => sp.GetService(typeof(IApplicationDbContext))).Returns(context);
+        serviceProviderMock.Setup(sp => sp.GetService(typeof(IFleetDataStore))).Returns(new EfFleetDataStore(context));
         scopeMock.Setup(s => s.ServiceProvider).Returns(serviceProviderMock.Object);
 
         var scopeFactoryMock = new Mock<IServiceScopeFactory>();

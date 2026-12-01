@@ -1,18 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using FleetVision.Application.Interfaces;
 using FleetVision.Core.Entities;
 using FleetVision.Core.Enums;
-using FleetVision.Infrastructure.Data;
 
 namespace FleetVision.Web.Controllers;
 
 public class GeofencesController : Controller
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IFleetDataStore _store;
 
-    public GeofencesController(ApplicationDbContext context)
+    public GeofencesController(IFleetDataStore store)
     {
-        _context = context;
+        _store = store;
     }
 
     public async Task<IActionResult> Index()
@@ -20,11 +19,7 @@ public class GeofencesController : Controller
         ViewData["Title"] = "Geofencing & Boundary Control";
         ViewData["Subtitle"] = "Define virtual perimeters, restricted zones, and logistics hubs";
 
-        var geofences = await _context.Geofences
-            .AsNoTracking()
-            .OrderByDescending(g => g.CreatedAt)
-            .ToListAsync();
-
+        var geofences = await _store.GetGeofencesAsync();
         return View(geofences);
     }
 
@@ -40,8 +35,8 @@ public class GeofencesController : Controller
 
         var geofence = new Geofence
         {
-            Name = name,
-            Description = description ?? "",
+            Name = name.Trim(),
+            Description = description?.Trim() ?? "",
             ShapeType = shapeType,
             GeofenceType = geofenceType,
             CenterLatitude = centerLatitude,
@@ -52,9 +47,7 @@ public class GeofencesController : Controller
             CreatedAt = DateTime.UtcNow
         };
 
-        await _context.Geofences.AddAsync(geofence);
-        await _context.SaveChangesAsync();
-
+        await _store.CreateGeofenceAsync(geofence);
         TempData["SuccessMessage"] = $"Geofence '{geofence.Name}' created successfully.";
         return RedirectToAction(nameof(Index));
     }
@@ -63,11 +56,11 @@ public class GeofencesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Toggle(int id)
     {
-        var geofence = await _context.Geofences.FindAsync(id);
+        var geofence = await _store.GetGeofenceByIdAsync(id);
         if (geofence == null) return NotFound();
 
         geofence.IsActive = !geofence.IsActive;
-        await _context.SaveChangesAsync();
+        await _store.UpdateGeofenceAsync(geofence);
 
         TempData["InfoMessage"] = $"Geofence '{geofence.Name}' is now {(geofence.IsActive ? "active" : "inactive")}.";
         return RedirectToAction(nameof(Index));
@@ -77,12 +70,10 @@ public class GeofencesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var geofence = await _context.Geofences.FindAsync(id);
+        var geofence = await _store.GetGeofenceByIdAsync(id);
         if (geofence == null) return NotFound();
 
-        _context.Geofences.Remove(geofence);
-        await _context.SaveChangesAsync();
-
+        await _store.DeleteGeofenceAsync(id);
         TempData["SuccessMessage"] = $"Geofence '{geofence.Name}' deleted.";
         return RedirectToAction(nameof(Index));
     }

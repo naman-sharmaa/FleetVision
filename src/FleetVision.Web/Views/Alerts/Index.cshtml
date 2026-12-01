@@ -78,15 +78,26 @@
             <a href="/Alerts?severity=Low" class="btn btn-outline-secondary @(ViewBag.CurrentSeverity == "Low" ? "active" : "")">Low</a>
         </div>
 
-        <form method="get" class="d-flex gap-2">
-            <select name="vehicleId" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 180px;">
-                <option value="">All Vehicles</option>
-                @foreach (var v in vehicles)
-                {
-                    <option value="@v.Id" selected="@(ViewBag.CurrentVehicleId == v.Id)">@v.VehicleNumber</option>
-                }
-            </select>
-        </form>
+        <div class="d-flex align-items-center gap-2">
+            <form method="get" class="d-flex gap-2">
+                <select name="vehicleId" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 180px;">
+                    <option value="">All Vehicles</option>
+                    @foreach (var v in vehicles)
+                    {
+                        <option value="@v.Id" selected="@(ViewBag.CurrentVehicleId == v.Id)">@v.VehicleNumber</option>
+                    }
+                </select>
+            </form>
+            @if (unackCount > 0)
+            {
+                <form asp-action="AcknowledgeAll" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-outline-success">
+                        <i class="bi bi-check2-all me-1"></i>Acknowledge All (@unackCount)
+                    </button>
+                </form>
+            }
+        </div>
     </div>
 </div>
 

@@ -1,66 +1,63 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
+using FleetVision.Application.Interfaces;
 using FleetVision.Core.DTOs;
 using FleetVision.Core.Entities;
 using FleetVision.Core.Enums;
-using FleetVision.Infrastructure.Data;
 
 namespace FleetVision.Web.Controllers;
 
 public class VehiclesController : Controller
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IFleetDataStore _store;
+    private readonly IGpsSimulationManager _simulationManager;
     private readonly ILogger<VehiclesController> _logger;
 
-    public VehiclesController(ApplicationDbContext context, ILogger<VehiclesController> logger)
+    public VehiclesController(
+        IFleetDataStore store,
+        IGpsSimulationManager simulationManager,
+        ILogger<VehiclesController> logger)
     {
-        _context = context;
+        _store = store;
+        _simulationManager = simulationManager;
         _logger = logger;
     }
 
     public async Task<IActionResult> Index(string? search, string? type, string? status, int page = 1)
     {
         ViewData["Title"] = "Vehicle Management";
-        ViewData["Subtitle"] = "Register, monitor, and manage the fleet vehicles";
+        ViewData["Subtitle"] = "Register, monitor, and manage fleet vehicles";
 
-        var query = _context.Vehicles
-            .AsNoTracking()
-            .Include(v => v.AssignedDrivers).ThenInclude(d => d.User)
-            .Include(v => v.SimulatorConfig)
-            .Where(v => !v.IsDeleted);
+        var list = await _store.GetVehiclesAsync();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().ToLower();
-            query = query.Where(v => v.VehicleNumber.ToLower().Contains(s) ||
-                                     v.VehicleName.ToLower().Contains(s) ||
-                                     v.RegistrationNumber.ToLower().Contains(s));
+            var s = search.Trim().ToLowerInvariant();
+            list = list.Where(v =>
+                v.VehicleNumber.ToLowerInvariant().Contains(s) ||
+                v.VehicleName.ToLowerInvariant().Contains(s) ||
+                v.RegistrationNumber.ToLowerInvariant().Contains(s)).ToList();
             ViewBag.CurrentSearch = search;
         }
 
         if (!string.IsNullOrWhiteSpace(type) && Enum.TryParse<VehicleType>(type, true, out var vt))
         {
-            query = query.Where(v => v.VehicleType == vt);
+            list = list.Where(v => v.VehicleType == vt).ToList();
             ViewBag.CurrentType = type;
         }
 
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<VehicleStatus>(status, true, out var vs))
         {
-            query = query.Where(v => v.Status == vs);
+            list = list.Where(v => v.Status == vs).ToList();
             ViewBag.CurrentStatus = status;
         }
 
         int pageSize = 10;
-        var totalItems = await query.CountAsync();
-        var vehicles = await query
-            .OrderBy(v => v.VehicleNumber)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
+        var totalItems = list.Count;
+        var vehicles = list.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
         ViewBag.CurrentPage = page;
-        ViewBag.TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize);
+        ViewBag.TotalPages = Math.Max(1, (int)Math.Ceiling(totalItems / (double)pageSize));
         ViewBag.TotalItems = totalItems;
 
         return View(vehicles);
@@ -68,20 +65,11 @@ public class VehiclesController : Controller
 
     public async Task<IActionResult> Details(int id)
     {
-        var vehicle = await _context.Vehicles
-            .AsNoTracking()
-            .Include(v => v.AssignedDrivers).ThenInclude(d => d.User)
-            .Include(v => v.Locations.OrderByDescending(l => l.RecordedAt).Take(20))
-            .Include(v => v.Trips.OrderByDescending(t => t.StartedAt).Take(10))
-            .Include(v => v.Alerts.OrderByDescending(a => a.CreatedAt).Take(10))
-            .Include(v => v.MaintenanceRecords.OrderByDescending(m => m.ServiceDate).Take(10))
-            .Include(v => v.SimulatorConfig)
-            .FirstOrDefaultAsync(v => v.Id == id && !v.IsDeleted);
-
+        var vehicle = await _store.GetVehicleByIdAsync(id, includeDetails: true);
         if (vehicle == null) return NotFound();
 
         ViewData["Title"] = $"{vehicle.VehicleNumber} – {vehicle.VehicleName}";
-        ViewData["Subtitle"] = $"Vehicle Specifications & Live Telemetry Details";
+        ViewData["Subtitle"] = "Vehicle Specifications & Live Telemetry Details";
         return View(vehicle);
     }
 
@@ -91,11 +79,7 @@ public class VehiclesController : Controller
         ViewData["Title"] = "Add New Vehicle";
         ViewData["Subtitle"] = "Register a new vehicle into the fleet database";
 
-        var unassignedDrivers = await _context.Drivers
-            .Include(d => d.User)
-            .Where(d => d.AssignedVehicleId == null)
-            .ToListAsync();
-
+        var unassignedDrivers = await _store.GetUnassignedOrAssignedDriversAsync();
         ViewBag.Drivers = new SelectList(unassignedDrivers, "Id", "User.FullName");
         return View(new CreateVehicleDto());
     }
@@ -104,18 +88,21 @@ public class VehiclesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CreateVehicleDto dto)
     {
+        dto.VehicleNumber = dto.VehicleNumber?.Trim().ToUpperInvariant() ?? string.Empty;
+        dto.RegistrationNumber = dto.RegistrationNumber?.Trim().ToUpperInvariant() ?? string.Empty;
+        dto.VehicleName = dto.VehicleName?.Trim() ?? string.Empty;
+
         if (!ModelState.IsValid)
         {
-            var unassignedDrivers = await _context.Drivers.Include(d => d.User).Where(d => d.AssignedVehicleId == null).ToListAsync();
+            var unassignedDrivers = await _store.GetUnassignedOrAssignedDriversAsync();
             ViewBag.Drivers = new SelectList(unassignedDrivers, "Id", "User.FullName");
             return View(dto);
         }
 
-        var exists = await _context.Vehicles.AnyAsync(v => v.VehicleNumber == dto.VehicleNumber);
-        if (exists)
+        if (await _store.VehicleExistsAsync(dto.VehicleNumber, dto.RegistrationNumber))
         {
-            ModelState.AddModelError("VehicleNumber", "A vehicle with this number is already registered.");
-            var unassignedDrivers = await _context.Drivers.Include(d => d.User).Where(d => d.AssignedVehicleId == null).ToListAsync();
+            ModelState.AddModelError("VehicleNumber", "A vehicle with this vehicle number or registration number is already registered.");
+            var unassignedDrivers = await _store.GetUnassignedOrAssignedDriversAsync();
             ViewBag.Drivers = new SelectList(unassignedDrivers, "Id", "User.FullName");
             return View(dto);
         }
@@ -125,43 +112,20 @@ public class VehiclesController : Controller
             VehicleNumber = dto.VehicleNumber,
             VehicleName = dto.VehicleName,
             VehicleType = dto.VehicleType,
-            Model = dto.Model,
-            Manufacturer = dto.Manufacturer,
+            Model = dto.Model?.Trim() ?? string.Empty,
+            Manufacturer = dto.Manufacturer?.Trim() ?? string.Empty,
             RegistrationNumber = dto.RegistrationNumber,
             FuelType = dto.FuelType,
             FuelCapacity = dto.FuelCapacity,
             CurrentFuelLevel = dto.FuelCapacity,
             MaximumSpeed = dto.MaximumSpeed,
             Status = VehicleStatus.Offline,
-            CreatedAt = DateTime.UtcNow
+            LastLatitude = 30.9010m,
+            LastLongitude = 75.8573m
         };
 
-        await _context.Vehicles.AddAsync(vehicle);
-        await _context.SaveChangesAsync();
-
-        if (dto.AssignedDriverId.HasValue)
-        {
-            var driver = await _context.Drivers.FindAsync(dto.AssignedDriverId.Value);
-            if (driver != null)
-            {
-                driver.AssignedVehicleId = vehicle.Id;
-                await _context.SaveChangesAsync();
-            }
-        }
-
-        var sim = new SimulatorConfiguration
-        {
-            VehicleId = vehicle.Id,
-            IsEnabled = true,
-            IsRunning = false,
-            RouteId = 1,
-            SimulationSpeedMultiplier = 2.0m,
-            UpdateIntervalSeconds = 1.0m,
-            LoopRoute = true,
-            CreatedAt = DateTime.UtcNow
-        };
-        await _context.SimulatorConfigurations.AddAsync(sim);
-        await _context.SaveChangesAsync();
+        await _store.CreateVehicleAsync(vehicle, dto.AssignedDriverId, dto.DefaultRouteId);
+        await _simulationManager.InitializeFromDatabaseAsync();
 
         TempData["SuccessMessage"] = $"Vehicle {vehicle.VehicleNumber} registered successfully.";
         return RedirectToAction(nameof(Index));
@@ -170,20 +134,13 @@ public class VehiclesController : Controller
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
-        var vehicle = await _context.Vehicles
-            .Include(v => v.AssignedDrivers)
-            .FirstOrDefaultAsync(v => v.Id == id && !v.IsDeleted);
-
+        var vehicle = await _store.GetVehicleByIdAsync(id);
         if (vehicle == null) return NotFound();
 
         ViewData["Title"] = $"Edit {vehicle.VehicleNumber}";
         ViewData["Subtitle"] = "Modify vehicle specifications and driver assignment";
 
-        var drivers = await _context.Drivers
-            .Include(d => d.User)
-            .Where(d => d.AssignedVehicleId == null || d.AssignedVehicleId == id)
-            .ToListAsync();
-
+        var drivers = await _store.GetUnassignedOrAssignedDriversAsync(id);
         ViewBag.Drivers = new SelectList(drivers, "Id", "User.FullName", vehicle.AssignedDrivers.FirstOrDefault()?.Id);
 
         var dto = new UpdateVehicleDto
@@ -213,38 +170,26 @@ public class VehiclesController : Controller
 
         if (!ModelState.IsValid)
         {
-            var drivers = await _context.Drivers.Include(d => d.User).Where(d => d.AssignedVehicleId == null || d.AssignedVehicleId == id).ToListAsync();
+            var drivers = await _store.GetUnassignedOrAssignedDriversAsync(id);
             ViewBag.Drivers = new SelectList(drivers, "Id", "User.FullName", dto.AssignedDriverId);
             return View(dto);
         }
 
-        var vehicle = await _context.Vehicles.Include(v => v.AssignedDrivers).FirstOrDefaultAsync(v => v.Id == id && !v.IsDeleted);
+        var vehicle = await _store.GetVehicleByIdAsync(id);
         if (vehicle == null) return NotFound();
 
-        vehicle.VehicleName = dto.VehicleName;
+        vehicle.VehicleName = dto.VehicleName.Trim();
         vehicle.VehicleType = dto.VehicleType;
-        vehicle.Model = dto.Model;
-        vehicle.Manufacturer = dto.Manufacturer;
+        vehicle.Model = dto.Model?.Trim() ?? string.Empty;
+        vehicle.Manufacturer = dto.Manufacturer?.Trim() ?? string.Empty;
         vehicle.FuelType = dto.FuelType;
         vehicle.FuelCapacity = dto.FuelCapacity;
         vehicle.CurrentFuelLevel = dto.CurrentFuelLevel;
         vehicle.MaximumSpeed = dto.MaximumSpeed;
         vehicle.HealthStatus = dto.HealthStatus;
         vehicle.MaintenanceDueDate = dto.MaintenanceDueDate;
-        vehicle.UpdatedAt = DateTime.UtcNow;
 
-        var currentDriver = vehicle.AssignedDrivers.FirstOrDefault();
-        if (currentDriver?.Id != dto.AssignedDriverId)
-        {
-            if (currentDriver != null) currentDriver.AssignedVehicleId = null;
-            if (dto.AssignedDriverId.HasValue)
-            {
-                var newDriver = await _context.Drivers.FindAsync(dto.AssignedDriverId.Value);
-                if (newDriver != null) newDriver.AssignedVehicleId = vehicle.Id;
-            }
-        }
-
-        await _context.SaveChangesAsync();
+        await _store.UpdateVehicleAsync(vehicle, dto.AssignedDriverId);
         TempData["SuccessMessage"] = $"Vehicle {vehicle.VehicleNumber} updated successfully.";
         return RedirectToAction(nameof(Details), new { id = vehicle.Id });
     }
@@ -253,17 +198,12 @@ public class VehiclesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var vehicle = await _context.Vehicles.FindAsync(id);
-        if (vehicle == null || vehicle.IsDeleted) return NotFound();
+        var vehicle = await _store.GetVehicleByIdAsync(id);
+        if (vehicle == null) return NotFound();
 
-        vehicle.IsDeleted = true;
-        vehicle.Status = VehicleStatus.Offline;
-        vehicle.UpdatedAt = DateTime.UtcNow;
+        await _store.SoftDeleteVehicleAsync(id);
+        await _simulationManager.InitializeFromDatabaseAsync();
 
-        var sim = await _context.SimulatorConfigurations.FirstOrDefaultAsync(s => s.VehicleId == id);
-        if (sim != null) sim.IsRunning = false;
-
-        await _context.SaveChangesAsync();
         TempData["SuccessMessage"] = $"Vehicle {vehicle.VehicleNumber} archived successfully.";
         return RedirectToAction(nameof(Index));
     }

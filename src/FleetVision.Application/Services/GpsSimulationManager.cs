@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using FleetVision.Application.Interfaces;
@@ -29,23 +28,26 @@ public class GpsSimulationManager : IGpsSimulationManager
 
     public async Task InitializeFromDatabaseAsync(CancellationToken cancellationToken = default)
     {
-        if (_isInitialized) return;
         await _initLock.WaitAsync(cancellationToken);
         try
         {
-            if (_isInitialized) return;
-
             using var scope = _scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+            var store = scope.ServiceProvider.GetRequiredService<IFleetDataStore>();
+            var configs = await store.GetSimulatorConfigsAsync(cancellationToken);
 
-            var configs = await context.SimulatorConfigurations
-                .Include(s => s.Vehicle)
-                .Include(s => s.Route)
-                .Where(s => s.Vehicle != null && !s.Vehicle.IsDeleted)
-                .ToListAsync(cancellationToken);
+            // Remove deleted vehicles
+            var activeIds = configs.Select(c => c.VehicleId).ToHashSet();
+            foreach (var existingId in _vehicles.Keys.ToList())
+            {
+                if (!activeIds.Contains(existingId))
+                    _vehicles.TryRemove(existingId, out _);
+            }
 
             foreach (var cfg in configs)
             {
+                if (_vehicles.ContainsKey(cfg.VehicleId))
+                    continue;
+
                 var vehicle = cfg.Vehicle!;
                 var route = cfg.Route;
 
@@ -75,27 +77,35 @@ public class GpsSimulationManager : IGpsSimulationManager
                     points = fallback.Coordinates;
                 }
 
+                var maxSpd = vehicle.MaximumSpeed > 0 ? vehicle.MaximumSpeed : 90m;
+                var safeCruiseSpeed = Math.Clamp(maxSpd * 0.65m, 42m, maxSpd - 12m);
+
                 var activeVeh = new ActiveSimulationVehicle
                 {
                     VehicleId = vehicle.Id,
                     VehicleNumber = vehicle.VehicleNumber,
                     VehicleName = vehicle.VehicleName,
                     IsRunning = cfg.IsRunning,
-                    SpeedMultiplier = cfg.SimulationSpeedMultiplier,
+                    SpeedMultiplier = cfg.SimulationSpeedMultiplier > 0 ? cfg.SimulationSpeedMultiplier : 1.0m,
                     RouteId = route?.Id ?? 1,
                     RouteName = route?.Name ?? "NH44 Highway Route",
                     RouteCoordinates = points,
                     CurrentIndex = cfg.CurrentCoordinateIndex % Math.Max(1, points.Count),
-                    CurrentSpeed = cfg.IsRunning ? 48.0m : 0m,
-                    TargetSpeed = vehicle.MaximumSpeed > 0 ? Math.Min(vehicle.MaximumSpeed * 0.75m, 65m) : 50m,
+                    SegmentProgress = 0.0,
+                    CurrentSpeed = cfg.IsRunning ? safeCruiseSpeed : 0m,
+                    TargetSpeed = safeCruiseSpeed,
+                    MaximumSpeed = maxSpd,
                     LoopRoute = cfg.LoopRoute
                 };
 
                 _vehicles[vehicle.Id] = activeVeh;
             }
 
-            _isInitialized = true;
-            _logger.LogInformation("GpsSimulationManager initialized with {Count} vehicles", _vehicles.Count);
+            if (!_isInitialized)
+            {
+                _isInitialized = true;
+                _logger.LogInformation("GpsSimulationManager initialized with {Count} vehicles", _vehicles.Count);
+            }
         }
         finally
         {
@@ -175,6 +185,7 @@ public class GpsSimulationManager : IGpsSimulationManager
             veh.IsRunning = false;
             veh.CurrentSpeed = 0m;
             veh.CurrentIndex = 0;
+            veh.SegmentProgress = 0.0;
             await PersistVehicleRunningState(vehicleId, false);
             return true;
         }
@@ -230,13 +241,8 @@ public class GpsSimulationManager : IGpsSimulationManager
         try
         {
             using var scope = _scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-            var cfg = await context.SimulatorConfigurations.FirstOrDefaultAsync(s => s.VehicleId == vehicleId);
-            if (cfg != null)
-            {
-                cfg.IsRunning = isRunning;
-                await context.SaveChangesAsync();
-            }
+            var store = scope.ServiceProvider.GetRequiredService<IFleetDataStore>();
+            await store.UpdateSimulatorRunningAsync(vehicleId, isRunning);
         }
         catch (Exception ex)
         {
@@ -249,13 +255,8 @@ public class GpsSimulationManager : IGpsSimulationManager
         try
         {
             using var scope = _scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-            var configs = await context.SimulatorConfigurations.ToListAsync();
-            foreach (var c in configs)
-            {
-                c.IsRunning = isRunning;
-            }
-            await context.SaveChangesAsync();
+            var store = scope.ServiceProvider.GetRequiredService<IFleetDataStore>();
+            await store.UpdateSimulatorRunningAsync(null, isRunning);
         }
         catch (Exception ex)
         {

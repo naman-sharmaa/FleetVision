@@ -9,9 +9,9 @@
 
 @await Html.PartialAsync("_Breadcrumbs")
 
-<!-- Quick Status Cards -->
+<!-- Quick Status Cards (4 Focused KPIs) -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-xl-2">
+    <div class="col-6 col-xl-3">
         <div class="fv-card stat-card">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="stat-label">Total Fleet</span>
@@ -20,46 +20,22 @@
                 </div>
             </div>
             <div class="stat-value" id="kpiTotalVehicles">@stats.TotalVehicles</div>
-            <div class="small text-muted mt-1"><i class="bi bi-check-circle text-success me-1"></i>Active Fleet</div>
+            <div class="small text-muted mt-1">@stats.IdleVehicles idle • @stats.OfflineVehicles parked</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
+    <div class="col-6 col-xl-3">
         <div class="fv-card stat-card">
             <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="stat-label">Moving</span>
+                <span class="stat-label">Moving Now</span>
                 <div class="stat-icon bg-success bg-opacity-10 text-success">
                     <i class="bi bi-arrow-up-right-circle"></i>
                 </div>
             </div>
             <div class="stat-value text-success" id="kpiMovingVehicles">@stats.MovingVehicles</div>
-            <div class="small text-muted mt-1"><span class="live-pulse me-1"></span>In Transit</div>
+            <div class="small text-muted mt-1"><span class="live-pulse me-1"></span>In transit • Avg @stats.AverageSpeedKmH km/h</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="fv-card stat-card">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="stat-label">Idle</span>
-                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
-                    <i class="bi bi-pause-circle"></i>
-                </div>
-            </div>
-            <div class="stat-value text-warning" id="kpiIdleVehicles">@stats.IdleVehicles</div>
-            <div class="small text-muted mt-1"><i class="bi bi-clock me-1"></i>Ignition On</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
-        <div class="fv-card stat-card">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="stat-label">Offline</span>
-                <div class="stat-icon bg-secondary bg-opacity-10 text-muted">
-                    <i class="bi bi-slash-circle"></i>
-                </div>
-            </div>
-            <div class="stat-value text-secondary" id="kpiOfflineVehicles">@stats.OfflineVehicles</div>
-            <div class="small text-muted mt-1"><i class="bi bi-power me-1"></i>Parked</div>
-        </div>
-    </div>
-    <div class="col-6 col-md-4 col-xl-2">
+    <div class="col-6 col-xl-3">
         <div class="fv-card stat-card">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="stat-label">Active Alerts</span>
@@ -68,10 +44,10 @@
                 </div>
             </div>
             <div class="stat-value text-danger" id="kpiActiveAlerts">@stats.ActiveAlerts</div>
-            <div class="small text-muted mt-1"><i class="bi bi-exclamation-triangle text-danger me-1"></i>Requires Review</div>
+            <div class="small text-muted mt-1"><a href="/Alerts" class="text-decoration-none text-muted">Review in Alert Center &rarr;</a></div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-xl-2">
+    <div class="col-6 col-xl-3">
         <div class="fv-card stat-card">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="stat-label">Distance Today</span>
@@ -80,7 +56,7 @@
                 </div>
             </div>
             <div class="stat-value" id="kpiDistanceToday">@stats.TotalDistanceTodayKm <span class="fs-6 fw-normal text-muted">km</span></div>
-            <div class="small text-muted mt-1"><i class="bi bi-speedometer2 text-info me-1"></i>Avg @stats.AverageSpeedKmH km/h</div>
+            <div class="small text-muted mt-1"><i class="bi bi-fuel-pump text-warning me-1"></i>@stats.TotalFuelConsumedLiters L fuel used</div>
         </div>
     </div>
 </div>
@@ -327,22 +303,36 @@
             });
         }
 
-        // 4. Connect SignalR to live update counters
+        // 4. Connect SignalR to sync live KPIs cleanly without blind counter inflation
         if (typeof signalR !== 'undefined') {
             const connection = new signalR.HubConnectionBuilder()
                 .withUrl('/hubs/vehicleTracking')
                 .withAutomaticReconnect()
                 .build();
 
-            connection.on('VehicleLocationUpdated', () => {
-                // Periodically refresh stats
-            });
+            let lastStatsSync = 0;
+            const syncStats = async () => {
+                const now = Date.now();
+                if (now - lastStatsSync < 4000) return;
+                lastStatsSync = now;
+                try {
+                    const res = await fetch('/api/telemetry/stats');
+                    if (!res.ok) return;
+                    const s = await res.json();
+                    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+                    setTxt('kpiTotalVehicles', s.totalVehicles);
+                    setTxt('kpiMovingVehicles', s.movingVehicles);
+                    setTxt('kpiActiveAlerts', s.activeAlerts);
+                    setTxt('summaryMoving', s.movingVehicles);
+                    setTxt('summaryIdle', s.idleVehicles);
+                    setTxt('summaryOffline', s.offlineVehicles);
+                } catch {}
+            };
 
-            connection.on('NewAlert', (alert) => {
-                const badge = document.getElementById('kpiActiveAlerts');
-                if (badge) {
-                    badge.innerText = parseInt(badge.innerText || '0') + 1;
-                }
+            connection.on('VehicleStatusChanged', syncStats);
+            connection.on('NewAlert', () => {
+                syncStats();
+                if (window.refreshTopbarNotifications) window.refreshTopbarNotifications();
             });
 
             connection.start().catch(e => console.error(e));
