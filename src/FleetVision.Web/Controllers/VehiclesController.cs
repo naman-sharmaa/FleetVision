@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using FleetVision.Application.Interfaces;
@@ -73,6 +74,7 @@ public class VehiclesController : Controller
         return View(vehicle);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpGet]
     public async Task<IActionResult> Create()
     {
@@ -84,6 +86,7 @@ public class VehiclesController : Controller
         return View(new CreateVehicleDto());
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CreateVehicleDto dto)
@@ -131,6 +134,7 @@ public class VehiclesController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
@@ -162,6 +166,7 @@ public class VehiclesController : Controller
         return View(dto);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, UpdateVehicleDto dto)
@@ -194,6 +199,7 @@ public class VehiclesController : Controller
         return RedirectToAction(nameof(Details), new { id = vehicle.Id });
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)

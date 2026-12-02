@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FleetVision.Application.Interfaces;
 using FleetVision.Core.DTOs;
@@ -36,6 +37,7 @@ public class GeofencesApiController : ControllerBase
         }).ToList());
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<GeofenceDto>> CreateGeofence([FromBody] GeofenceDto dto)
     {
@@ -62,6 +64,7 @@ public class GeofencesApiController : ControllerBase
         return CreatedAtAction(nameof(GetGeofences), new { id = geofence.Id }, dto);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateGeofence(int id, [FromBody] GeofenceDto dto)
     {
@@ -82,6 +85,7 @@ public class GeofencesApiController : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteGeofence(int id)
     {

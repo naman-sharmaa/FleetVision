@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using FleetVision.Application.Interfaces;
@@ -23,6 +24,7 @@ public class TelemetryApiController : ControllerBase
         _logger = logger;
     }
 
+    [AllowAnonymous]
     [HttpPost("ingest")]
     public async Task<IActionResult> IngestTelemetry([FromBody] IngestTelemetryDto dto)
     {

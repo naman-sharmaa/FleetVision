@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FleetVision.Application.Interfaces;
 using FleetVision.Core.Entities;
@@ -5,6 +6,7 @@ using FleetVision.Core.Enums;
 
 namespace FleetVision.Web.Controllers;
 
+[Authorize(Roles = "Admin")]
 public class MaintenanceController : Controller
 {
     private readonly IFleetDataStore _store;

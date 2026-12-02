@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FleetVision.Application.Interfaces;
 
 namespace FleetVision.Web.Controllers;
 
+[Authorize(Roles = "Admin")]
 public class SimulatorController : Controller
 {
     private readonly IGpsSimulationManager _simulationManager;

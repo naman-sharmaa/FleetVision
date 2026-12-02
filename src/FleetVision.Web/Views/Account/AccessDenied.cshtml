@@ -1,18 +1,18 @@
 @{
     Layout = "_LayoutAuth";
-    ViewData["Title"] = "Access Denied";
+    ViewData["Title"] = "Access Restricted";
 }
 
-<div class="auth-card text-center">
+<div class="w-100 text-center py-3">
     <div class="d-inline-flex align-items-center justify-content-center p-3 rounded-circle bg-danger bg-opacity-20 text-danger mb-3">
-        <i class="bi bi-shield-x fs-1"></i>
+        <i class="bi bi-shield-lock-fill fs-1"></i>
     </div>
-    <h3 class="fw-bold text-white mb-2">Access Denied</h3>
+    <h4 class="fw-bold text-white mb-2">Fleet Manager Access Required</h4>
     <p class="text-muted small mb-4">
-        You do not possess the required fleet manager credentials to access this protected resource.
+        This section is restricted to Fleet Managers (Administrators). Your current Fleet Driver account can access live tracking, vehicles, trips, and alerts.
     </p>
     <div class="d-grid gap-2">
-        <a href="/Dashboard" class="btn btn-primary"><i class="bi bi-house me-2"></i>Go to Dashboard</a>
-        <a href="/Account/Login" class="btn btn-outline-secondary"><i class="bi bi-box-arrow-in-right me-2"></i>Switch Account</a>
+        <a href="/Dashboard" class="btn btn-primary"><i class="bi bi-speedometer2 me-2"></i>Return to Dashboard</a>
+        <a href="/Account/Login" class="btn btn-outline-secondary"><i class="bi bi-box-arrow-in-right me-2"></i>Sign In with Another Account</a>
     </div>
 </div>

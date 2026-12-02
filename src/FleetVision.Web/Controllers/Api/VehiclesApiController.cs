@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FleetVision.Application.Interfaces;
 using FleetVision.Core.DTOs;
@@ -54,6 +55,7 @@ public class VehiclesApiController : ControllerBase
         return Ok(ToDto(v));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<VehicleDto>> CreateVehicle([FromBody] CreateVehicleDto dto)
     {
@@ -88,6 +90,7 @@ public class VehiclesApiController : ControllerBase
         return CreatedAtAction(nameof(GetVehicle), new { id = vehicle.Id }, ToDto(vehicle));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateVehicle(int id, [FromBody] UpdateVehicleDto dto)
     {
@@ -111,6 +114,7 @@ public class VehiclesApiController : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteVehicle(int id)
     {

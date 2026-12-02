@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using FleetVision.Core.DTOs;
 
@@ -8,37 +9,81 @@ namespace FleetVision.IntegrationTests;
 public class FleetVisionIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;
-    private readonly HttpClient _client;
 
     public FleetVisionIntegrationTests(WebApplicationFactory<Program> factory)
     {
         _factory = factory;
-        _client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+    }
+
+    private HttpClient CreateUnauthenticatedClient() =>
+        _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false
         });
+
+    private async Task<HttpClient> CreateAuthenticatedAdminClientAsync()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+
+        var loginGet = await client.GetAsync("/Account/Login");
+        var loginHtml = await loginGet.Content.ReadAsStringAsync();
+        var match = Regex.Match(loginHtml, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
+        var token = match.Success ? match.Groups[1].Value : "";
+
+        var form = new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("__RequestVerificationToken", token),
+            new KeyValuePair<string, string>("Email", "admin@fleetvision.com"),
+            new KeyValuePair<string, string>("Password", "Admin@123456"),
+            new KeyValuePair<string, string>("RememberMe", "false")
+        });
+
+        var loginPost = await client.PostAsync("/Account/Login", form);
+        Assert.Equal(HttpStatusCode.Redirect, loginPost.StatusCode);
+        return client;
     }
 
     [Fact]
-    public async Task RootEndpoint_RedirectsOrLoadsDashboard()
+    public async Task RootEndpoint_RedirectsToLogin_WhenUnauthenticated()
     {
-        var response = await _client.GetAsync("/");
-        Assert.True(response.StatusCode == HttpStatusCode.OK ||
-                    response.StatusCode == HttpStatusCode.Redirect ||
-                    response.StatusCode == HttpStatusCode.MovedPermanently);
+        var client = CreateUnauthenticatedClient();
+        var response = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Account/Login", response.Headers.Location?.ToString() ?? "");
     }
 
     [Fact]
-    public async Task AccountLogin_ReturnsSuccessStatusCode()
+    public async Task ProtectedPagesAndApis_RedirectToLogin_WhenUnauthenticated()
     {
-        var response = await _client.GetAsync("/Account/Login");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var client = CreateUnauthenticatedClient();
+        var dashRes = await client.GetAsync("/Dashboard");
+        var vehiclesRes = await client.GetAsync("/Vehicles");
+        var apiRes = await client.GetAsync("/api/vehicles");
+
+        Assert.Equal(HttpStatusCode.Redirect, dashRes.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, vehiclesRes.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, apiRes.StatusCode);
     }
 
     [Fact]
-    public async Task ApiVehicles_ReturnsSuccessStatusCodeAndData()
+    public async Task AccountLogin_AndRegister_ReturnSuccessStatusCode()
     {
-        var response = await _client.GetAsync("/api/vehicles");
+        var client = CreateUnauthenticatedClient();
+        var loginRes = await client.GetAsync("/Account/Login");
+        var registerRes = await client.GetAsync("/Account/Register");
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, registerRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task ApiVehicles_ReturnsSuccessStatusCodeAndData_WhenAuthenticated()
+    {
+        var client = await CreateAuthenticatedAdminClientAsync();
+        var response = await client.GetAsync("/api/vehicles");
         var content = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, $"Status: {response.StatusCode}, Content: {content}");
 
@@ -48,9 +93,10 @@ public class FleetVisionIntegrationTests : IClassFixture<WebApplicationFactory<P
     }
 
     [Fact]
-    public async Task ApiSimulatorStatus_ReturnsSuccessStatusCode()
+    public async Task ApiSimulatorStatus_ReturnsSuccessStatusCode_WhenAuthenticated()
     {
-        var response = await _client.GetAsync("/api/simulator/status");
+        var client = await CreateAuthenticatedAdminClientAsync();
+        var response = await client.GetAsync("/api/simulator/status");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var status = await response.Content.ReadFromJsonAsync<SimulatorStatusDto>();
@@ -61,6 +107,7 @@ public class FleetVisionIntegrationTests : IClassFixture<WebApplicationFactory<P
     [Fact]
     public async Task ApiTelemetryIngest_ValidKey_ReturnsSuccess()
     {
+        var client = CreateUnauthenticatedClient();
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/telemetry/ingest")
         {
             Content = JsonContent.Create(new IngestTelemetryDto
@@ -75,14 +122,15 @@ public class FleetVisionIntegrationTests : IClassFixture<WebApplicationFactory<P
         };
         request.Headers.Add("X-API-KEY", "FV-DEVICE-KEY-DEMO-2026");
 
-        var response = await _client.SendAsync(request);
+        var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
-    public async Task ApiTrackingLive_ReturnsSuccessStatusCode()
+    public async Task ApiTrackingLive_ReturnsSuccessStatusCode_WhenAuthenticated()
     {
-        var response = await _client.GetAsync("/api/tracking/live");
+        var client = await CreateAuthenticatedAdminClientAsync();
+        var response = await client.GetAsync("/api/tracking/live");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var list = await response.Content.ReadFromJsonAsync<List<VehicleTelemetryDto>>();
@@ -90,9 +138,10 @@ public class FleetVisionIntegrationTests : IClassFixture<WebApplicationFactory<P
     }
 
     [Fact]
-    public async Task ApiGeofences_ReturnsSuccessStatusCode()
+    public async Task ApiGeofences_ReturnsSuccessStatusCode_WhenAuthenticated()
     {
-        var response = await _client.GetAsync("/api/geofences");
+        var client = await CreateAuthenticatedAdminClientAsync();
+        var response = await client.GetAsync("/api/geofences");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var list = await response.Content.ReadFromJsonAsync<List<GeofenceDto>>();
@@ -101,22 +150,25 @@ public class FleetVisionIntegrationTests : IClassFixture<WebApplicationFactory<P
     }
 
     [Fact]
-    public async Task ApiAlerts_ReturnsSuccessStatusCode()
+    public async Task ApiAlerts_ReturnsSuccessStatusCode_WhenAuthenticated()
     {
-        var response = await _client.GetAsync("/api/alerts");
+        var client = await CreateAuthenticatedAdminClientAsync();
+        var response = await client.GetAsync("/api/alerts");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
-    public async Task ApiTrips_ReturnsSuccessStatusCode()
+    public async Task ApiTrips_ReturnsSuccessStatusCode_WhenAuthenticated()
     {
-        var response = await _client.GetAsync("/api/trips");
+        var client = await CreateAuthenticatedAdminClientAsync();
+        var response = await client.GetAsync("/api/trips");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
     public async Task ApiTelemetryIngest_WithoutApiKey_ReturnsUnauthorized()
     {
+        var client = CreateUnauthenticatedClient();
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/telemetry/ingest")
         {
             Content = JsonContent.Create(new IngestTelemetryDto
@@ -130,7 +182,7 @@ public class FleetVisionIntegrationTests : IClassFixture<WebApplicationFactory<P
             })
         };
 
-        var response = await _client.SendAsync(request);
+        var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }

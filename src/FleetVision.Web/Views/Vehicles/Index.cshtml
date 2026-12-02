@@ -26,12 +26,15 @@
             <a href="/Tracking" class="btn btn-sm btn-outline-info">
                 <i class="bi bi-pin-map me-1"></i>Live Map
             </a>
-            <a href="/Simulator" class="btn btn-sm btn-outline-warning">
-                <i class="bi bi-cpu me-1"></i>Simulator
-            </a>
-            <a href="/Vehicles/Create" class="btn btn-sm btn-primary">
-                <i class="bi bi-plus-circle me-1"></i>Add Vehicle
-            </a>
+            @if (User.IsInRole("Admin"))
+            {
+                <a href="/Simulator" class="btn btn-sm btn-outline-warning">
+                    <i class="bi bi-cpu me-1"></i>Simulator
+                </a>
+                <a href="/Vehicles/Create" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-circle me-1"></i>Add Vehicle
+                </a>
+            }
         </div>
     </div>
 </div>
@@ -120,9 +123,12 @@
                                 <a href="/Vehicles/Details/@v.Id" class="btn btn-outline-secondary" title="Details">
                                     <i class="bi bi-eye"></i>
                                 </a>
-                                <a href="/Vehicles/Edit/@v.Id" class="btn btn-outline-primary" title="Edit">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
+                                @if (User.IsInRole("Admin"))
+                                {
+                                    <a href="/Vehicles/Edit/@v.Id" class="btn btn-outline-primary" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                }
                             </div>
                         </td>
                     </tr>

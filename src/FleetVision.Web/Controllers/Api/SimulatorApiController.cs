@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using FleetVision.Application.Hubs;
@@ -28,6 +29,7 @@ public class SimulatorApiController : ControllerBase
         return Ok(status);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("start/{vehicleId}")]
     public async Task<IActionResult> StartVehicle(int vehicleId)
     {
@@ -38,6 +40,7 @@ public class SimulatorApiController : ControllerBase
         return Ok(new { success = true, message = $"Vehicle {vehicleId} simulation started." });
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("pause/{vehicleId}")]
     public async Task<IActionResult> PauseVehicle(int vehicleId)
     {
@@ -48,6 +51,7 @@ public class SimulatorApiController : ControllerBase
         return Ok(new { success = true, message = $"Vehicle {vehicleId} simulation paused." });
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("resume/{vehicleId}")]
     public async Task<IActionResult> ResumeVehicle(int vehicleId)
     {
@@ -58,6 +62,7 @@ public class SimulatorApiController : ControllerBase
         return Ok(new { success = true, message = $"Vehicle {vehicleId} simulation resumed." });
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("stop/{vehicleId}")]
     public async Task<IActionResult> StopVehicle(int vehicleId)
     {
@@ -68,6 +73,7 @@ public class SimulatorApiController : ControllerBase
         return Ok(new { success = true, message = $"Vehicle {vehicleId} simulation stopped." });
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("start-all")]
     public async Task<IActionResult> StartAll()
     {
@@ -76,6 +82,7 @@ public class SimulatorApiController : ControllerBase
         return Ok(new { success = true, message = "All vehicle simulations started." });
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("stop-all")]
     public async Task<IActionResult> StopAll()
     {
@@ -84,6 +91,7 @@ public class SimulatorApiController : ControllerBase
         return Ok(new { success = true, message = "All vehicle simulations stopped." });
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("configure")]
     public async Task<IActionResult> Configure([FromBody] SimulatorControlDto control)
     {

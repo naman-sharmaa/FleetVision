@@ -1,10 +1,12 @@
 using System.Text;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FleetVision.Application.Interfaces;
 using FleetVision.Core.Enums;
 
 namespace FleetVision.Web.Controllers;
 
+[Authorize(Roles = "Admin")]
 public class AnalyticsController : Controller
 {
     private readonly IFleetDataStore _store;

@@ -4,13 +4,30 @@
     ViewData["Title"] = "Sign In";
 }
 
-<div class="auth-card">
-    <div class="text-center mb-4">
-        <div class="d-inline-flex align-items-center justify-content-center p-3 rounded-circle bg-primary bg-opacity-20 text-primary mb-2">
-            <i class="bi bi-geo-alt-fill fs-2"></i>
+<div class="w-100">
+    <!-- Mobile Brand Header -->
+    <div class="d-lg-none text-center mb-3">
+        <div class="d-inline-flex align-items-center gap-2">
+            <div class="auth-brand-badge" style="width: 38px; height: 38px;">
+                <i class="bi bi-geo-alt-fill text-white fs-5"></i>
+            </div>
+            <span class="fw-bold fs-4 text-white">Fleet<span class="text-primary">Vision</span></span>
         </div>
-        <h3 class="fw-bold mb-1 text-white">Fleet<span class="text-primary">Vision</span></h3>
-        <p class="text-muted small mb-0">Enterprise Real-Time Telemetry & Tracking</p>
+    </div>
+
+    <!-- Segmented Auth Switcher -->
+    <div class="auth-tabs mb-4">
+        <a asp-action="Login" class="auth-tab active">
+            <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+        </a>
+        <a asp-action="Register" class="auth-tab">
+            <i class="bi bi-person-plus me-1"></i>Sign Up
+        </a>
+    </div>
+
+    <div class="mb-4">
+        <h4 class="fw-bold text-white mb-1">Welcome back</h4>
+        <p class="text-muted small mb-0">Sign in as a Fleet Manager or Fleet Driver to continue.</p>
     </div>
 
     @if (!ViewData.ModelState.IsValid)
@@ -24,52 +41,54 @@
         @Html.AntiForgeryToken()
 
         <div class="mb-3">
-            <label asp-for="Email" class="form-label small text-muted text-uppercase fw-semibold"></label>
-            <div class="input-group">
-                <span class="input-group-text bg-dark border-secondary border-opacity-50 text-muted"><i class="bi bi-envelope"></i></span>
-                <input asp-for="Email" class="form-control bg-dark text-white border-secondary border-opacity-50" placeholder="name@fleetvision.com" id="loginEmailInput" required autofocus />
+            <label asp-for="Email" class="form-label small text-secondary fw-semibold">Email Address</label>
+            <div class="input-group auth-input-group">
+                <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                <input asp-for="Email" class="form-control" placeholder="name@fleetvision.com" id="loginEmailInput" autocomplete="email" required autofocus />
             </div>
             <span asp-validation-for="Email" class="text-danger small"></span>
         </div>
 
         <div class="mb-3">
-            <div class="d-flex justify-content-between align-items-center">
-                <label asp-for="Password" class="form-label small text-muted text-uppercase fw-semibold"></label>
-            </div>
-            <div class="input-group">
-                <span class="input-group-text bg-dark border-secondary border-opacity-50 text-muted"><i class="bi bi-lock"></i></span>
-                <input asp-for="Password" class="form-control bg-dark text-white border-secondary border-opacity-50" placeholder="••••••••" id="loginPasswordInput" required />
+            <label asp-for="Password" class="form-label small text-secondary fw-semibold">Password</label>
+            <div class="input-group auth-input-group">
+                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                <input asp-for="Password" class="form-control" placeholder="Enter your password" id="loginPasswordInput" autocomplete="current-password" required />
+                <button class="btn btn-outline-secondary auth-eye-btn" type="button" onclick="togglePasswordVisibility('loginPasswordInput', this)" aria-label="Toggle password visibility">
+                    <i class="bi bi-eye"></i>
+                </button>
             </div>
             <span asp-validation-for="Password" class="text-danger small"></span>
         </div>
 
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div class="form-check">
-                <input asp-for="RememberMe" class="form-check-input bg-dark border-secondary" type="checkbox" />
-                <label asp-for="RememberMe" class="form-check-label small text-muted"></label>
+                <input asp-for="RememberMe" class="form-check-input" type="checkbox" id="rememberMeCheck" />
+                <label asp-for="RememberMe" class="form-check-label small text-muted" for="rememberMeCheck">Keep me signed in</label>
             </div>
         </div>
 
-        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold rounded-3 shadow-sm mb-3">
-            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In to Command Center
+        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold rounded-3 shadow-sm mb-4">
+            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
         </button>
 
-        <!-- Quick Demo Credentials Selector -->
-        <div class="p-2 rounded-3 bg-secondary bg-opacity-10 border border-secondary border-opacity-25 mb-3">
-            <div class="small fw-semibold text-muted text-uppercase mb-2 text-center" style="font-size: 0.7rem;">Quick Demo Fill</div>
-            <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline-info btn-sm flex-fill" onclick="fillCredentials('admin@fleetvision.com', 'Admin@123456')">
-                    <i class="bi bi-shield-lock me-1"></i>Admin
-                </button>
-                <button type="button" class="btn btn-outline-success btn-sm flex-fill" onclick="fillCredentials('driver1@fleetvision.com', 'Driver@123456')">
-                    <i class="bi bi-truck me-1"></i>Driver
-                </button>
+        <!-- Quick Demo Role Fill -->
+        <div class="auth-demo-box">
+            <div class="small fw-semibold text-muted text-uppercase mb-2 text-center" style="font-size: 0.7rem; letter-spacing: 0.06em;">
+                Quick Fill Demo Accounts
             </div>
-        </div>
-
-        <div class="text-center text-muted small">
-            Don't have an account?
-            <a asp-action="Register" class="text-primary text-decoration-none fw-semibold">Register here</a>
+            <div class="row g-2">
+                <div class="col-6">
+                    <button type="button" class="btn btn-outline-info btn-sm w-100 py-2" onclick="fillCredentials('admin@fleetvision.com', 'Admin@123456')">
+                        <i class="bi bi-shield-lock me-1"></i>Fleet Manager
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button type="button" class="btn btn-outline-success btn-sm w-100 py-2" onclick="fillCredentials('driver1@fleetvision.com', 'Driver@123456')">
+                        <i class="bi bi-truck me-1"></i>Fleet Driver
+                    </button>
+                </div>
+            </div>
         </div>
     </form>
 </div>
@@ -80,6 +99,18 @@
         function fillCredentials(email, password) {
             document.getElementById('loginEmailInput').value = email;
             document.getElementById('loginPasswordInput').value = password;
+        }
+        function togglePasswordVisibility(inputId, btn) {
+            const input = document.getElementById(inputId);
+            const icon = btn.querySelector('i');
+            if (!input) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'bi bi-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'bi bi-eye';
+            }
         }
     </script>
 }

@@ -30,9 +30,12 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
-// Authorization Policies
+// Authorization Policies + Global Fallback (must sign in/up before accessing UI)
 builder.Services.AddAuthorization(options =>
 {
+    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
     options.AddPolicy("DriverOrAdmin", policy => policy.RequireRole("Admin", "Driver"));
 });

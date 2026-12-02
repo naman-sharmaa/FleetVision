@@ -1,6 +1,6 @@
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
-    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isManager = User.IsInRole("Admin");
 }
 
 <aside class="app-sidebar" id="appSidebar">
@@ -25,12 +25,15 @@
                 <span>Live Tracking</span>
             </a>
         </li>
-        <li class="nav-item-custom">
-            <a href="/Simulator" class="nav-link-custom @(currentController == "Simulator" ? "active" : "")">
-                <i class="bi bi-cpu-fill text-info"></i>
-                <span>GPS Simulator</span>
-            </a>
-        </li>
+        @if (isManager)
+        {
+            <li class="nav-item-custom">
+                <a href="/Simulator" class="nav-link-custom @(currentController == "Simulator" ? "active" : "")">
+                    <i class="bi bi-cpu-fill text-info"></i>
+                    <span>GPS Simulator</span>
+                </a>
+            </li>
+        }
 
         <li class="menu-header">Fleet Operations</li>
         <li class="nav-item-custom">
@@ -39,46 +42,55 @@
                 <span>Vehicles</span>
             </a>
         </li>
-        <li class="nav-item-custom">
-            <a href="/Drivers" class="nav-link-custom @(currentController == "Drivers" ? "active" : "")">
-                <i class="bi bi-person-badge"></i>
-                <span>Drivers</span>
-            </a>
-        </li>
+        @if (isManager)
+        {
+            <li class="nav-item-custom">
+                <a href="/Drivers" class="nav-link-custom @(currentController == "Drivers" ? "active" : "")">
+                    <i class="bi bi-person-badge"></i>
+                    <span>Drivers</span>
+                </a>
+            </li>
+        }
         <li class="nav-item-custom">
             <a href="/Trips" class="nav-link-custom @(currentController == "Trips" ? "active" : "")">
                 <i class="bi bi-signpost-split"></i>
-                <span>Trips & History</span>
+                <span>Trips &amp; History</span>
             </a>
         </li>
-        <li class="nav-item-custom">
-            <a href="/Geofences" class="nav-link-custom @(currentController == "Geofences" ? "active" : "")">
-                <i class="bi bi-bounding-box-circles"></i>
-                <span>Geofencing</span>
-            </a>
-        </li>
+        @if (isManager)
+        {
+            <li class="nav-item-custom">
+                <a href="/Geofences" class="nav-link-custom @(currentController == "Geofences" ? "active" : "")">
+                    <i class="bi bi-bounding-box-circles"></i>
+                    <span>Geofencing</span>
+                </a>
+            </li>
+        }
 
-        <li class="menu-header">Intelligence</li>
+        <li class="menu-header">Alerts &amp; Reports</li>
         <li class="nav-item-custom">
             <a href="/Alerts" class="nav-link-custom @(currentController == "Alerts" ? "active" : "")">
                 <i class="bi bi-shield-exclamation text-warning"></i>
                 <span>Alert Center</span>
             </a>
         </li>
-        <li class="nav-item-custom">
-            <a href="/Analytics" class="nav-link-custom @(currentController == "Analytics" ? "active" : "")">
-                <i class="bi bi-bar-chart-line-fill"></i>
-                <span>Analytics</span>
-            </a>
-        </li>
-        <li class="nav-item-custom">
-            <a href="/Maintenance" class="nav-link-custom @(currentController == "Maintenance" ? "active" : "")">
-                <i class="bi bi-tools"></i>
-                <span>Maintenance</span>
-            </a>
-        </li>
+        @if (isManager)
+        {
+            <li class="nav-item-custom">
+                <a href="/Analytics" class="nav-link-custom @(currentController == "Analytics" ? "active" : "")">
+                    <i class="bi bi-bar-chart-line-fill"></i>
+                    <span>Analytics</span>
+                </a>
+            </li>
+            <li class="nav-item-custom">
+                <a href="/Maintenance" class="nav-link-custom @(currentController == "Maintenance" ? "active" : "")">
+                    <i class="bi bi-tools"></i>
+                    <span>Maintenance</span>
+                </a>
+            </li>
+        }
 
-        <li class="menu-header">System</li>
+        <li class="menu-header">Account</li>
         <li class="nav-item-custom">
             <a href="/Settings" class="nav-link-custom @(currentController == "Settings" ? "active" : "")">
                 <i class="bi bi-gear-fill"></i>
@@ -92,6 +104,6 @@
             <span class="live-pulse"></span>
             <span class="fw-semibold text-light">MongoDB Live Engine</span>
         </div>
-        <span>FleetVision v2.0</span>
+        <span>@(isManager ? "Fleet Manager" : "Fleet Driver") Portal</span>
     </div>
 </aside>

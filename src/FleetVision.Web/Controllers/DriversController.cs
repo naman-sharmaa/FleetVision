@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -7,6 +8,7 @@ using FleetVision.Core.Enums;
 
 namespace FleetVision.Web.Controllers;
 
+[Authorize(Roles = "Admin")]
 public class DriversController : Controller
 {
     private readonly IFleetDataStore _store;

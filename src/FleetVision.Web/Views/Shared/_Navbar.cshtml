@@ -48,7 +48,7 @@
         @if (User.Identity?.IsAuthenticated == true)
         {
             var displayName = User.Identity.Name ?? "User";
-            var roleLabel = User.IsInRole("Admin") ? "Administrator" : "Driver";
+            var roleLabel = User.IsInRole("Admin") ? "Fleet Manager" : "Fleet Driver";
             <div class="dropdown">
                 <button class="btn btn-link text-decoration-none p-0 d-flex align-items-center gap-2" type="button" id="userMenuDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                     <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px;">

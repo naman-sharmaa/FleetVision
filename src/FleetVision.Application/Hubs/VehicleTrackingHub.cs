@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 
 namespace FleetVision.Application.Hubs;
 
+[Authorize]
 public class VehicleTrackingHub : Hub
 {
     private readonly ILogger<VehicleTrackingHub> _logger;

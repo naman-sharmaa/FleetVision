@@ -71,7 +71,10 @@
                     <h5 class="fv-card-title mb-0">Live Fleet Command Radar</h5>
                 </div>
                 <div class="d-flex gap-2">
-                    <a href="/Simulator" class="btn btn-sm btn-outline-warning"><i class="bi bi-cpu me-1"></i>Simulator</a>
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <a href="/Simulator" class="btn btn-sm btn-outline-warning"><i class="bi bi-cpu me-1"></i>Simulator</a>
+                    }
                     <a href="/Tracking" class="btn btn-sm btn-primary"><i class="bi bi-fullscreen me-1"></i>Full Tracking Map</a>
                 </div>
             </div>
